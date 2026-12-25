@@ -2,7 +2,7 @@
 
 AI-assisted recovery of failed deliveries (Dellivery NDR rescue).
 
-- Live: https://ndr-pilot.onrender.com
+- Live: https://ndr-pilot.onrender.com (pick "Start chat" to play a customer)
 - Operations console: `/ops`, test password `ndrpilot-demo` (unless `OPS_PASSWORD` is set)
 
 ## Feature status
@@ -18,7 +18,11 @@ AI-assisted recovery of failed deliveries (Dellivery NDR rescue).
 | Automatic outreach for new failed deliveries | Built, tested |
 | Ops console: filters, conversation view, takeover, metrics | Built |
 | Deployment (Render) | Live |
-| Customer chat page, brand config, cost per rescue, voice | Not built yet |
+| Customer web chat with private links and demo launcher | Built, checked in a browser |
+| Brand config, cost per rescue, voice | Not built yet |
+
+The customer chat looks like a messaging app but is not connected to WhatsApp. In
+production a messaging provider would send each customer their chat link.
 
 ## Setup (Node 22+)
 
@@ -49,3 +53,4 @@ The pilot pack is not committed. To use it, unzip `ndr_events.jsonl` and
 - 25 Dec: AI coding assistant: planning review, sandbox probing, TMS integration module and tests.
 - 25 Dec: AI coding assistant: conversation agent, evaluation hooks and eval harness.
 - 25 Dec: AI coding assistant: automatic outreach, operations console and deployment setup.
+- 25 Dec: AI coding assistant: customer chat, chat links and landing page.

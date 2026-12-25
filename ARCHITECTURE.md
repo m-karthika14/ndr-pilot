@@ -85,7 +85,27 @@ flowchart LR
 Trade-off: one shared operator password is enough for a pilot demo; real use needs
 per-user accounts.
 
-Planned: customer chat page, brand config, cost per rescue, voice.
+## Customer chat (module 4)
+
+```mermaid
+flowchart LR
+  home[Home page] -->|POST /api/demo/conversations| chat[ChatService]
+  page["/chat/:token"] -->|/api/chat/:token| chat --> svc[ConversationService]
+  svc -->|changed id| socket[realtime/socket] -->|only this chat| page
+```
+
+| File | Job |
+|---|---|
+| `server/src/services/chat/ChatService.ts` | Link tokens (hashed, 7-day expiry, revocable) and demo launcher |
+| `server/src/routes/chatRoutes.ts` | Public chat API |
+| `client/src/pages/Home.tsx` | Landing page |
+| `client/src/pages/CustomerChat.tsx` | The customer's chat screen |
+| `client/src/pages/ShipmentDetails.tsx` | `/ops/shipments/:awb` |
+
+Trade-off: anyone with a chat link can read and answer that chat, as with an SMS
+link; the token is unguessable and expires.
+
+Planned: brand config, cost per rescue, voice.
 
 ## What each file does (all under `server/src`)
 
