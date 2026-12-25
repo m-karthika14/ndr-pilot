@@ -1,0 +1,173 @@
+/**
+ * @file The recovery engine: pure, deterministic business rules. Given what we
+ * remember and what the customer just said, it decides what to ask, what to
+ * propose and when a write is allowed. It performs no I/O and no LLM calls.
+ *
+ * Connected to: called by the agent graph's "decide" node; its `execute` value
+ * is carried out by `TmsActionService`; its replies are rendered by
+ * `conversation/templates`.
+ */
+import { addDays, weekday } from "../../utils/dates.js";
+import type { TmsAction } from "../tms/actions.js";
+import type { ReasonCode, Slot } from "../tms/types.js";
+import type { AddressParts, Understanding } from "../understanding/types.js";
+import type { Reply } from "../conversation/templates.js";
+
+export type ConversationStatus = "awaiting_customer" | "resolved" | "handoff" | "closed" | "opted_out";
+
+/** What the conversation remembers between messages. */
+export interface Memory {
+  status: ConversationStatus;
+  /** Action waiting for the customer's "yes". */
+  proposal?: TmsAction;
+  date?: string;
+  slot?: Slot;
+  address: AddressParts;
+  unclearCount: number;
+}
+
+export const initialMemory = (): Memory => ({ status: "awaiting_customer", address: {}, unclearCount: 0 });
+
+export interface DecisionContext {
+  reasonCode: ReasonCode;
+  today: string;
+  city: string;
+  /** Result of the TMS check for a well-formed pincode in this message. */
+  pincodeServiceable?: boolean;
+}
+
+export interface Decision {
+  memory: Memory;
+  replies: Reply[];
+  execute?: TmsAction;
+}
+
+const MAX_UNCLEAR = 2;
+const MAX_DAYS_AHEAD = 3;
+
+/** Applies one understood message to the conversation. */
+export function decide(previous: Memory, heard: Understanding, context: DecisionContext): Decision {
+  const memory: Memory = { ...previous, address: { ...previous.address } };
+  const say = (...replies: Reply[]): Decision => ({ memory, replies });
+  if (memory.status === "opted_out") return say();
+
+  if (heard.intent !== "unclear") memory.unclearCount = 0;
+
+  switch (heard.intent) {
+    case "opt_out":
+      memory.status = "opted_out";
+      memory.proposal = undefined;
+      return { memory, replies: [{ key: "optedOut" }], execute: { type: "opt_out" } };
+    case "abusive":
+      memory.status = "closed";
+      memory.proposal = undefined;
+      return say({ key: "politeClose" });
+    case "ask_discount":
+      return say({ key: "noPromise" });
+    case "off_topic":
+      return say({ key: "redirect" });
+    case "confirm":
+      if (memory.proposal) {
+        const action = memory.proposal;
+        memory.proposal = undefined;
+        return { memory, replies: [], execute: action };
+      }
+      return say(askNext(memory, context));
+    case "deny":
+      if (!memory.proposal) return say(askNext(memory, context));
+      memory.proposal = undefined;
+      memory.date = memory.slot = undefined;
+      memory.address = {};
+      return say({ key: "whatInstead" });
+    case "pay_online":
+      return propose(memory, { type: "prepaid" }, { key: "confirmPrepaid" });
+    case "cancel":
+      return propose(memory, { type: "rto", reason: "Customer does not want the parcel" }, { key: "confirmRto" });
+    case "provide_address":
+      return handleAddress(memory, heard.address ?? {}, context);
+    case "reschedule":
+      return handleSchedule(memory, heard, context);
+    case "unclear":
+      // A landmark alone, sent while we are collecting an address.
+      if (heard.address && (memory.address.line1 || memory.address.pincode)) return handleAddress(memory, heard.address, context);
+      memory.unclearCount++;
+      if (memory.unclearCount > MAX_UNCLEAR) {
+        memory.status = "handoff";
+        return say({ key: "handoff" });
+      }
+      return say(memory.proposal ? { key: "yesOrNo" } : askNext(memory, context));
+  }
+}
+
+/** The question that moves this kind of failure forward. */
+function askNext(memory: Memory, context: DecisionContext): Reply {
+  if (memory.proposal) return { key: "yesOrNo" };
+  if (context.reasonCode === "ADDRESS_ISSUE" && !memory.date) return { key: "askAddress" };
+  if (context.reasonCode === "COD_NOT_READY" && !memory.date && !memory.slot) return { key: "askCod" };
+  if (memory.date) return { key: "askSlot" };
+  return { key: "askDate" };
+}
+
+/** Remembers an action and asks the customer to confirm it. */
+function propose(memory: Memory, action: TmsAction, question: Reply): Decision {
+  memory.proposal = action;
+  memory.status = "awaiting_customer";
+  return { memory, replies: [question] };
+}
+
+/** Enforces the date window and Sunday rule, then proposes a re-attempt. */
+function handleSchedule(memory: Memory, heard: Understanding, context: DecisionContext): Decision {
+  let requested: string | undefined;
+  if (heard.dayOffset !== undefined) requested = addDays(context.today, heard.dayOffset);
+  else if (heard.weekday !== undefined) {
+    requested = addDays(context.today, (heard.weekday - weekday(context.today) + 7) % 7);
+  }
+
+  if (requested) {
+    const tooLate = requested > addDays(context.today, MAX_DAYS_AHEAD);
+    if (tooLate || weekday(requested) === 0) {
+      memory.date = undefined;
+      memory.slot = heard.slot ?? memory.slot;
+      memory.proposal = undefined;
+      return { memory, replies: [{ key: tooLate ? "tooLate" : "noSunday" }] };
+    }
+    memory.date = requested;
+  }
+  memory.slot = heard.slot ?? memory.slot;
+
+  if (!memory.date) return { memory, replies: [{ key: "askDate" }] };
+  if (!memory.slot) return { memory, replies: [{ key: "askSlot" }] };
+  return propose(memory, { type: "reattempt", date: memory.date, slot: memory.slot }, {
+    key: "confirmSlot",
+    date: memory.date,
+    slot: memory.slot,
+  });
+}
+
+/** Collects address parts and proposes the update once it is complete and serviceable. */
+function handleAddress(memory: Memory, parts: AddressParts, context: DecisionContext): Decision {
+  memory.proposal = undefined;
+  const reply = (r: Reply): Decision => ({ memory, replies: [r] });
+  memory.address.line1 = parts.line1 ?? memory.address.line1;
+  memory.address.landmark = parts.landmark ?? memory.address.landmark;
+
+  if (parts.pincode !== undefined) {
+    if (!/^\d{6}$/.test(parts.pincode)) {
+      memory.address.pincode = undefined;
+      return reply({ key: "badPincode" });
+    }
+    if (context.pincodeServiceable === false) {
+      memory.address.pincode = undefined;
+      return reply({ key: "unservedPincode" });
+    }
+    memory.address.pincode = parts.pincode;
+  }
+
+  const { line1, landmark, pincode } = memory.address;
+  if (!line1) return reply({ key: "askHouse" });
+  if (!pincode) return reply({ key: "askPincode" });
+  return propose(memory, { type: "address", address: { line1, landmark, city: context.city, pincode } }, {
+    key: "confirmAddress",
+    address: [line1, landmark, pincode].filter(Boolean).join(", "),
+  });
+}
