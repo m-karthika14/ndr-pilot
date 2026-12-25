@@ -18,7 +18,7 @@ export default function Deliveries() {
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
             <tr>
-              {["Shipment", "Customer", "Brand", "Reason", "Courier remark", "Attempt", "COD", "Failed at", "Action"].map((heading) => (
+              {["Shipment", "Customer", "Brand", "Reason", "Courier remark", "Attempt", "COD", "Failed at"].map((heading) => (
                 <th key={heading} className="px-4 py-3 font-medium">{heading}</th>
               ))}
             </tr>
@@ -26,7 +26,10 @@ export default function Deliveries() {
           <tbody>
             {data?.data.map((row) => (
               <tr key={row.ndr_id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
-                <td className="px-4 py-3"><Link className="font-medium text-blue-700 hover:underline" to={`/ops/shipments/${row.awb}`}>{row.awb}</Link></td>
+                <td className="px-4 py-3">
+                  <Link className="mb-2 block font-medium text-blue-700 hover:underline" to={`/ops/shipments/${row.awb}`}>{row.awb}</Link>
+                  <ViewButton to={`/ops/shipments/${row.awb}`} awb={row.awb} />
+                </td>
                 <td className="px-4 py-3">{row.customer.name}<span className="block text-xs text-slate-500">{row.customer.phone} · {row.city}</span></td>
                 <td className="px-4 py-3">{row.brand}</td>
                 <td className="px-4 py-3">{label(row.reason_code)}</td>
@@ -36,7 +39,6 @@ export default function Deliveries() {
                 <td className="whitespace-nowrap px-4 py-3 text-slate-500">
                   {new Date(row.attempted_at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
                 </td>
-                <td className="px-4 py-3"><ViewButton to={`/ops/shipments/${row.awb}`} awb={row.awb} /></td>
               </tr>
             ))}
           </tbody>

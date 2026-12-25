@@ -75,7 +75,7 @@ export function Stat({ name, value, note }: { name: string; value: string | numb
 export function ViewButton({ to, awb }: { to: string; awb: string }) {
   return (
     <Link to={to} aria-label={`View ${awb}`}
-      className="rounded-lg border border-blue-700 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-700 hover:text-white">
+      className="inline-block rounded-lg border border-blue-700 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-700 hover:text-white">
       View
     </Link>
   );
