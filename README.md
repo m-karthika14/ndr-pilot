@@ -20,7 +20,9 @@ AI-assisted recovery of failed deliveries (Dellivery NDR rescue).
 | Ops console: filters, conversation view, takeover, metrics | Built |
 | Deployment (Render) | Live |
 | Customer web chat with private links and demo launcher | Built, checked in a browser |
-| Brand config, cost per rescue, voice | Not built yet |
+| Per-brand tone, allowed actions and languages | Built, tested |
+| Cost per rescued shipment | Built; prices and exchange rate are stated assumptions |
+| Voice call for silent customers | Built as an in-browser call (not a phone call); speech itself not tested automatically |
 
 The customer chat looks like a messaging app but is not connected to WhatsApp. In
 production a messaging provider would send each customer their chat link.
@@ -56,3 +58,4 @@ The pilot pack is not committed. To use it, unzip `ndr_events.jsonl` and
 - 25 Dec: AI coding assistant: automatic outreach, operations console and deployment setup.
 - 25 Dec: AI coding assistant: customer chat, chat links and landing page.
 - 25 Dec: AI coding assistant: console redesign, navigation and discovery note.
+- 25 Dec: AI coding assistant: cost per rescue, brand settings and in-browser voice call.

@@ -111,7 +111,29 @@ flowchart LR
 Trade-off: anyone with a chat link can read and answer that chat, as with an SMS
 link; the token is unguessable and expires.
 
-Planned: brand config, cost per rescue, voice.
+## Brand rules, cost and voice (module 5)
+
+```mermaid
+flowchart LR
+  brands[(brandConfigs)] --> svc[ConversationService] --> engine[recovery/engine<br/>refuses blocked actions]
+  groq[GroqInterpreter] --> costs[(costRecords)] --> cost[ops/cost.ts] --> dash[Dashboard]
+  reminder[ReminderService] -->|second silence| queue[voice call queued] --> page[chat page: VoiceCall]
+  page -->|spoken text, same API| svc
+```
+
+| File | Job |
+|---|---|
+| `server/src/services/brand/BrandConfig.ts` | Tone, actions, languages, voice on/off |
+| `server/src/repositories/BrandRepository.ts` | `brandConfigs` storage |
+| `server/src/repositories/CostRepository.ts` | `costRecords` storage |
+| `server/src/services/ops/cost.ts` | Cost per rescue |
+| `client/src/pages/Brands.tsx` | Brand settings screen |
+| `client/src/components/VoiceCall.tsx` | Speaks and listens in the browser |
+
+Trade-off: the voice call uses the browser's speech engine. It is free and reuses
+every safety rule, but it does not ring a phone, and the browser vendor processes
+the audio. A real rollout would put a telephony provider behind the same service
+methods.
 
 ## What each file does (all under `server/src`)
 
