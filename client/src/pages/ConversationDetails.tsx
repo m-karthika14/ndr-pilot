@@ -46,6 +46,7 @@ export default function ConversationDetails() {
 
   /** Performs an operator action, then reloads. */
   async function act(path: string, body: unknown = {}) {
+    setActionError("");
     try {
       await api(`/conversations/${id}/${path}`, body);
       setActionError("");
@@ -87,10 +88,17 @@ export default function ConversationDetails() {
           <Fact name="Status"><StatusBadge status={data.status} /></Fact>
           <Fact name="Voice call">{VOICE[data.voice]}</Fact>
         </dl>
-        <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-4 py-3">
-          <button onClick={() => act("call")} disabled={optedOut || data.voice !== "none"} className={SECONDARY}>
-            Offer voice call
-          </button>
+        <div className="flex flex-wrap items-start justify-end gap-2 border-t border-slate-100 px-4 py-3">
+          <div className="flex flex-col items-center">
+            <button onClick={() => act("call")} disabled={optedOut || data.humanTakeover || data.voice !== "none"} className={SECONDARY}>
+              Offer voice call
+            </button>
+            {data.humanTakeover && !optedOut && data.voice === "none" && (
+              <p className="mt-1 max-w-36 text-center text-[11px] leading-tight text-rose-700">
+                You have taken over.<br />Return to agent<br />to offer a call.
+              </p>
+            )}
+          </div>
           <button onClick={createLink} className={SECONDARY}>
             Customer link
           </button>
