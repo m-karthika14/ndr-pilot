@@ -16,6 +16,8 @@ const envSchema = z.object({
   MONGODB_DB: z.string().default("ndrpilot"),
   ENCRYPTION_KEY: z.string().default(""),
   ENABLE_EVAL_HOOKS: z.stringbool().default(false),
+  /** Demo login for the ops console; documented in the README. */
+  OPS_PASSWORD: z.string().min(6).default("ndrpilot-demo"),
   AUTO_OUTREACH_LIMIT: z.coerce.number().int().min(0).default(25),
   REMINDER_AFTER_SECONDS: z.coerce.number().int().positive().default(1800),
   NDR_POLL_INTERVAL_SECONDS: z.coerce.number().int().min(0).default(300),

@@ -6,11 +6,14 @@
  * agent graph, `ConversationService`, `ReminderService` and `NdrPoller`.
  */
 import { randomBytes } from "node:crypto";
+import { createServer } from "node:http";
 import { MemorySaver, type BaseCheckpointSaver } from "@langchain/langgraph";
 import { MongoDBSaver } from "@langchain/langgraph-checkpoint-mongodb";
 import mongoose from "mongoose";
 import { buildNdrGraph } from "./agents/ndrGraph/graph.js";
 import { createApp } from "./app.js";
+import { createRealtime } from "./realtime/socket.js";
+import { OperatorAuth } from "./services/ops/auth.js";
 import { loadConfig } from "./config/env.js";
 import type { ConversationRepository } from "./repositories/ConversationRepository.js";
 import { InMemoryConversationRepository } from "./repositories/InMemoryConversationRepository.js";
@@ -49,19 +52,30 @@ const registry = new TmsClientRegistry(config.TMS_BASE_URL, logger);
 const llm = new GroqInterpreter(config.GROQ_API_KEY, undefined, (usage) => logger.info(usage, "llm usage"));
 if (!config.ENCRYPTION_KEY) logger.warn("ENCRYPTION_KEY is empty: stored conversations will not survive a restart");
 
+const secret = config.ENCRYPTION_KEY || randomBytes(32).toString("hex");
+const auth = new OperatorAuth(config.OPS_PASSWORD, secret);
+const server = createServer();
+const notify = createRealtime(server, auth);
+
 const conversations = new ConversationService({
   repository: conversationRepository,
   graph: buildNdrGraph(new HybridInterpreter(llm), checkpointer),
   tmsFor: (apiKey) => registry.forKey(apiKey),
-  secrets: new SecretBox(config.ENCRYPTION_KEY || randomBytes(32).toString("hex")),
+  secrets: new SecretBox(secret),
+  onChange: notify,
 });
 new ReminderService(conversationRepository, conversations, config.REMINDER_AFTER_SECONDS * 1000).start();
 
-createApp({
-  ndrRepository,
+const app = createApp({
+  ops: { auth, conversations, repository: conversationRepository, events: ndrRepository },
   conversations: config.ENABLE_EVAL_HOOKS ? conversations : undefined,
   logger,
-}).listen(config.PORT, () => logger.info({ port: config.PORT }, "server started"));
+});
+// Socket.IO already listens on this server and handles its own path.
+server.on("request", (req, res) => {
+  if (!req.url?.startsWith("/socket.io/")) app(req, res);
+});
+server.listen(config.PORT, () => logger.info({ port: config.PORT }, "server started"));
 
 if (config.TMS_API_KEY) {
   const ingestion = new NdrIngestionService(registry.forKey(config.TMS_API_KEY), ndrRepository);

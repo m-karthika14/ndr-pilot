@@ -18,6 +18,8 @@ import { render } from "./templates.js";
 export type TmsGateway = Pick<TmsClient, "getNdrByAwb" | "getShipment" | "write" | "checkPincode">;
 
 export class NotFoundError extends Error {}
+/** The request is valid but not allowed in the conversation's current state. */
+export class ConflictError extends Error {}
 
 export interface ConversationServiceDependencies {
   repository: ConversationRepository;
@@ -101,6 +103,29 @@ export class ConversationService {
       await this.record(conversation, result);
       await this.persist(conversation);
       return result.replies;
+    });
+  }
+
+  /** Pauses or resumes the agent for one conversation. */
+  setTakeover(id: string, on: boolean): Promise<void> {
+    return this.serially(id, async () => {
+      const conversation = await this.load(id);
+      conversation.humanTakeover = on;
+      conversation.updatedAt = this.timestamp();
+      this.log(conversation, on ? "operator_took_over" : "operator_released");
+      await this.persist(conversation);
+    });
+  }
+
+  /** A message typed by an operator. Refused unless they hold the conversation, or after STOP. */
+  sendAsOperator(id: string, text: string): Promise<void> {
+    return this.serially(id, async () => {
+      const conversation = await this.load(id);
+      if (conversation.status === "opted_out") throw new ConflictError("Customer sent STOP and must not be messaged");
+      if (!conversation.humanTakeover) throw new ConflictError("Take over the conversation first");
+      this.addMessage(conversation, "operator", text);
+      this.log(conversation, "operator_message");
+      await this.persist(conversation);
     });
   }
 

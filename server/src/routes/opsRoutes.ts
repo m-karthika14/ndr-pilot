@@ -1,0 +1,84 @@
+/**
+ * @file API behind the operations console: login, list with filters, detail,
+ * takeover, operator messages and metrics.
+ *
+ * Connected to: mounted at `/api/ops` by `app.ts`; uses `OperatorAuth`,
+ * `metrics`, `views`, `ConversationService` and the repositories.
+ */
+import { Router, type RequestHandler } from "express";
+import { z } from "zod";
+import type { ConversationRepository } from "../repositories/ConversationRepository.js";
+import type { NdrRepository } from "../repositories/NdrRepository.js";
+import { NotFoundError, type ConversationService } from "../services/conversation/ConversationService.js";
+import type { OperatorAuth } from "../services/ops/auth.js";
+import { computeMetrics } from "../services/ops/metrics.js";
+import { toDetail, toSummary } from "../services/ops/views.js";
+import { ndrRoutes } from "./ndrRoutes.js";
+
+export interface OpsDependencies {
+  auth: OperatorAuth;
+  conversations: ConversationService;
+  repository: ConversationRepository;
+  events: NdrRepository;
+}
+
+const FILTERS = ["status", "reasonCode", "brand", "language"] as const;
+
+/** Rejects requests without a valid operator token. */
+const requireOperator = (auth: OperatorAuth): RequestHandler => (req, res, next) => {
+  if (auth.verify(req.headers.authorization?.replace(/^Bearer /, ""))) return next();
+  res.status(401).json({ error: "Please log in" });
+};
+
+export function opsRoutes({ auth, conversations, repository, events }: OpsDependencies): Router {
+  const router = Router();
+
+  router.post("/login", (req, res) => {
+    const { password } = z.object({ password: z.string().max(200) }).parse(req.body);
+    const token = auth.login(password);
+    if (!token) return void res.status(401).json({ error: "Wrong password" });
+    res.json({ token });
+  });
+
+  router.use(requireOperator(auth));
+  router.use("/ndr", ndrRoutes(events));
+
+  router.get("/conversations", async (req, res) => {
+    const search = String(req.query.search ?? "").toLowerCase();
+    const takeover = req.query.takeover === "true";
+    const list = (await repository.list())
+      .filter((c) => FILTERS.every((key) => !req.query[key] || c[key] === req.query[key]))
+      .filter((c) => !takeover || c.humanTakeover)
+      .filter((c) => !search || c.awb.toLowerCase().includes(search))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    res.json({ total: list.length, data: list.slice(0, 200).map(toSummary) });
+  });
+
+  router.get("/conversations/:id", async (req, res) => {
+    const found = await repository.get(req.params.id);
+    if (!found) throw new NotFoundError("No such conversation");
+    res.json(toDetail(found));
+  });
+
+  router.post("/conversations/:id/takeover", async (req, res) => {
+    await conversations.setTakeover(req.params.id, true);
+    res.json({ ok: true });
+  });
+
+  router.post("/conversations/:id/release", async (req, res) => {
+    await conversations.setTakeover(req.params.id, false);
+    res.json({ ok: true });
+  });
+
+  router.post("/conversations/:id/messages", async (req, res) => {
+    const { text } = z.object({ text: z.string().trim().min(1).max(2000) }).parse(req.body);
+    await conversations.sendAsOperator(req.params.id, text);
+    res.json({ ok: true });
+  });
+
+  router.get("/metrics", async (_req, res) => {
+    res.json({ ...computeMetrics(await repository.list()), ndrEvents: await events.count() });
+  });
+
+  return router;
+}

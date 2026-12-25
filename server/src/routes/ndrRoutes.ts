@@ -1,7 +1,7 @@
 /**
  * @file Read-only HTTP routes for NDR events, with customer data masked.
  *
- * Connected to: mounted by `app.ts`; reads from `NdrRepository`.
+ * Connected to: mounted by `opsRoutes` (operator login required); reads from `NdrRepository`.
  */
 import { Router } from "express";
 import type { NdrRepository } from "../repositories/NdrRepository.js";
