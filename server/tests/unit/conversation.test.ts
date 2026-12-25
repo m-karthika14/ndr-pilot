@@ -75,6 +75,14 @@ describe("conversation agent", () => {
     expect(reply!.english).toMatch(/^Just to confirm/);
   });
 
+  it.each([
+    ["en", /^Hi Asha, this is/], ["hi", /^नमस्ते Asha/], ["ta", /^வணக்கம் Asha/],
+    ["hinglish", /aapke Plum order/], [null, /^Hi Asha, this is/],
+  ])("opens in the TMS language %s", async (language, opening) => {
+    const { service } = buildAgent(new FakeTms(fakeNdr("CUSTOMER_REFUSED", language)));
+    expect((await service.start("AWB1", "key")).messages[0]).toMatch(opening);
+  });
+
   it("follows the brand's tone, languages and allowed actions", async () => {
     const tms = new FakeTms(fakeNdr("COD_NOT_READY", "ta"));
     const { service, brands } = buildAgent(tms);

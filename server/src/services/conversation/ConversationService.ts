@@ -271,7 +271,7 @@ export class ConversationService {
       phoneHash: sha256(ndr.customer.phone),
       sealedTmsKey: this.deps.secrets.seal(apiKey),
       // Unknown preference: open in English and switch to whatever they reply in.
-      language: (preferred === "hi" || preferred === "ta" ? preferred : "en") as Language,
+      language: (preferred === "hi" || preferred === "ta" || preferred === "hinglish" ? preferred : "en") as Language,
       status: "awaiting_customer",
       humanTakeover: false,
       createdAt: at,

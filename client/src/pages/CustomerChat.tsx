@@ -10,6 +10,7 @@ import { useParams } from "react-router-dom";
 import { publicApi } from "../api";
 import BackButton from "../components/BackButton";
 import VoiceCall from "../components/VoiceCall";
+import { CHAT_TEXT } from "../chatText";
 import { label } from "../components/ui";
 import { useLive } from "../hooks";
 
@@ -31,14 +32,6 @@ const QUICK_REPLIES: Record<ChatView["language"], string[]> = {
   hinglish: ["Haan", "Nahi", "Kal subah", "STOP"],
   hi: ["हाँ", "नहीं", "कल सुबह", "STOP"],
   ta: ["ஆம்", "இல்லை", "நாளை காலை", "STOP"],
-};
-
-const STATUS_TEXT: Record<string, string> = {
-  awaiting_customer: "Waiting for your reply",
-  resolved: "Confirmed",
-  handoff: "Our team will follow up",
-  closed: "Chat closed",
-  opted_out: "You have opted out",
 };
 
 export default function CustomerChat() {
@@ -87,6 +80,7 @@ export default function CustomerChat() {
 
   if (!data) return <p className="p-6 text-center">{error || "Loading…"}</p>;
   const optedOut = data.status === "opted_out";
+  const copy = CHAT_TEXT[data.language];
 
   return (
     <div className="mx-auto flex h-dvh max-w-md flex-col bg-[#efeae2]">
@@ -94,12 +88,12 @@ export default function CustomerChat() {
         <BackButton iconOnly className="-mr-1 text-emerald-100 hover:bg-emerald-700" />
         <span aria-hidden className="grid size-10 place-items-center rounded-full bg-white font-bold text-emerald-800">{data.brand[0]}</span>
         <div>
-          <h1 className="font-semibold">{data.brand} · Delivery support</h1>
-          <p className="text-xs text-emerald-100">{data.withHuman ? "Chatting with our team" : "Online"}</p>
+          <h1 className="font-semibold">{data.brand} · {copy.support}</h1>
+          <p className="text-xs text-emerald-100">{data.withHuman ? copy.withTeam : copy.online}</p>
         </div>
       </header>
       <p className="bg-white px-3 py-2 text-xs text-slate-600">
-        Order {data.awb} · {label(data.reasonCode)} · <strong>{STATUS_TEXT[data.status] ?? data.status}</strong>
+        {copy.order} {data.awb} · {copy.reason[data.reasonCode] ?? label(data.reasonCode)} · <strong>{copy.status[data.status] ?? data.status}</strong>
       </p>
 
       {data.call !== "none" && (
@@ -108,6 +102,7 @@ export default function CustomerChat() {
           brand={data.brand}
           language={data.language}
           prompt={data.messages.filter((message) => message.from === "agent").at(-1)?.text ?? ""}
+          promptAt={data.messages.filter((message) => message.from === "agent").at(-1)?.at ?? ""}
           onAnswer={() => call("start")}
           onHangUp={() => call("end")}
           onSpeech={(text) => send(text, "voice")}
@@ -117,15 +112,15 @@ export default function CustomerChat() {
       <ul aria-live="polite" className="flex-1 space-y-2 overflow-y-auto p-3">
         {data.messages.map((message, index) => (
           <li key={index} className={`w-fit max-w-[85%] rounded-lg px-3 py-2 text-sm shadow-sm ${message.from === "customer" ? "ml-auto bg-[#d9fdd3]" : "bg-white"}`}>
-            {message.from === "operator" && <p className="text-xs font-semibold text-indigo-700">Delivery team</p>}
+            {message.from === "operator" && <p className="text-xs font-semibold text-indigo-700">{copy.team}</p>}
             <p className="whitespace-pre-wrap break-words">{message.text}</p>
-            <p className="mt-1 text-right text-[10px] text-slate-500">{message.channel === "voice" && "Voice · "}{new Date(message.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
+            <p className="mt-1 text-right text-[10px] text-slate-500">{message.channel === "voice" && `${copy.voice} · `}{new Date(message.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
           </li>
         ))}
         {sending && (
           <>
             <li className="ml-auto w-fit max-w-[85%] rounded-lg bg-[#d9fdd3] px-3 py-2 text-sm opacity-70">{sending}</li>
-            {!data.withHuman && <li className="w-fit animate-pulse rounded-lg bg-white px-3 py-2 text-sm text-slate-500">typing…</li>}
+            {!data.withHuman && <li className="w-fit animate-pulse rounded-lg bg-white px-3 py-2 text-sm text-slate-500">{copy.typing}</li>}
           </>
         )}
         <li ref={end} />
@@ -143,9 +138,9 @@ export default function CustomerChat() {
       )}
       <form onSubmit={submit} className="flex gap-2 bg-slate-100 p-2">
         <input value={draft} onChange={(e) => setDraft(e.target.value)} disabled={optedOut} maxLength={1000} aria-label="Message"
-          placeholder={optedOut ? "You will not receive further messages" : "Type a message"}
+          placeholder={optedOut ? copy.optedOut : copy.type}
           className="flex-1 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm disabled:bg-slate-200" />
-        <button disabled={optedOut || !!sending} className="rounded-full bg-emerald-700 px-4 text-sm text-white disabled:opacity-40">Send</button>
+        <button disabled={optedOut || !!sending} className="rounded-full bg-emerald-700 px-4 text-sm text-white disabled:opacity-40">{copy.send}</button>
       </form>
     </div>
   );
