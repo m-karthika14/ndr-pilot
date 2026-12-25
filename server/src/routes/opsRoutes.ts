@@ -8,10 +8,12 @@
 import { Router, type RequestHandler } from "express";
 import { z } from "zod";
 import type { ChatService } from "../services/chat/ChatService.js";
+import type { CostRepository } from "../repositories/CostRepository.js";
 import type { ConversationRepository } from "../repositories/ConversationRepository.js";
 import type { NdrRepository } from "../repositories/NdrRepository.js";
 import { NotFoundError, type ConversationService } from "../services/conversation/ConversationService.js";
 import type { OperatorAuth } from "../services/ops/auth.js";
+import { computeCost, type CostSettings } from "../services/ops/cost.js";
 import { computeMetrics } from "../services/ops/metrics.js";
 import { toDetail, toSummary } from "../services/ops/views.js";
 import { ndrRoutes } from "./ndrRoutes.js";
@@ -22,6 +24,8 @@ export interface OpsDependencies {
   repository: ConversationRepository;
   events: NdrRepository;
   chat: ChatService;
+  costs: CostRepository;
+  costSettings: CostSettings;
 }
 
 const FILTERS = ["status", "reasonCode", "brand", "language"] as const;
@@ -32,7 +36,7 @@ const requireOperator = (auth: OperatorAuth): RequestHandler => (req, res, next)
   res.status(401).json({ error: "Please log in" });
 };
 
-export function opsRoutes({ auth, conversations, repository, events, chat }: OpsDependencies): Router {
+export function opsRoutes({ auth, conversations, repository, events, chat, costs, costSettings }: OpsDependencies): Router {
   const router = Router();
 
   router.post("/login", (req, res) => {
@@ -83,7 +87,11 @@ export function opsRoutes({ auth, conversations, repository, events, chat }: Ops
   });
 
   router.get("/metrics", async (_req, res) => {
-    res.json({ ...computeMetrics(await repository.list()), ndrEvents: await events.count(), eventsByReason: await events.countByReason() });
+    const all = await repository.list();
+    const metrics = computeMetrics(all);
+    const since = all.map((c) => c.createdAt).sort()[0];
+    const cost = computeCost({ usage: await costs.totals(), settings: costSettings, since, rescued: metrics.rescued });
+    res.json({ ...metrics, cost, ndrEvents: await events.count(), eventsByReason: await events.countByReason() });
   });
 
   return router;

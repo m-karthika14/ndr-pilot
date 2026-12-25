@@ -46,6 +46,18 @@ export default function Dashboard() {
             ))}
           </dl>
 
+          <Card title="Cost per rescued shipment" note="Target: ₹10 or less" className="mt-4">
+            <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2">
+              <p className="text-3xl font-semibold">{m.cost.perRescueInr === null ? "—" : `₹${m.cost.perRescueInr}`}</p>
+              <p className="text-sm text-slate-600">
+                LLM ₹{m.cost.llmInr} ({m.cost.llmCalls} calls) + hosting ₹{m.cost.hostingInr} + chat and voice ₹0 = ₹{m.cost.totalInr} over {m.rescued} rescued
+              </p>
+            </div>
+            <p className="mt-2 text-xs text-slate-500">
+              Assumes ₹{m.cost.assumptions.usdToInr} per US dollar and hosting of ₹{m.cost.assumptions.hostingInrPerMonth} a month. A real messaging channel would add its own fee.
+            </p>
+          </Card>
+
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <Card title="Recovery funnel" note="Conversations reaching each step">
               <BarList bars={[

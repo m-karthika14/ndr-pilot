@@ -16,6 +16,7 @@ import { createApp } from "./app.js";
 import { createRealtime } from "./realtime/socket.js";
 import { OperatorAuth } from "./services/ops/auth.js";
 import { loadConfig } from "./config/env.js";
+import { InMemoryCostRepository, MongoCostRepository, type CostRepository } from "./repositories/CostRepository.js";
 import type { ConversationRepository } from "./repositories/ConversationRepository.js";
 import { InMemoryConversationRepository } from "./repositories/InMemoryConversationRepository.js";
 import { InMemoryNdrRepository } from "./repositories/InMemoryNdrRepository.js";
@@ -40,10 +41,12 @@ const logger = createLogger();
 let ndrRepository: NdrRepository = new InMemoryNdrRepository();
 let conversationRepository: ConversationRepository = new InMemoryConversationRepository();
 let checkpointer: BaseCheckpointSaver = new MemorySaver();
+let costs: CostRepository = new InMemoryCostRepository();
 if (config.MONGODB_URI) {
   await mongoose.connect(config.MONGODB_URI, { dbName: config.MONGODB_DB });
   ndrRepository = new MongoNdrRepository();
   conversationRepository = new MongoConversationRepository();
+  costs = new MongoCostRepository();
   // Mongoose ships its own copy of the driver types, hence the cast.
   checkpointer = new MongoDBSaver({ client: mongoose.connection.getClient() as never, dbName: config.MONGODB_DB });
 } else {
@@ -51,7 +54,10 @@ if (config.MONGODB_URI) {
 }
 
 const registry = new TmsClientRegistry(config.TMS_BASE_URL, logger);
-const llm = new GroqInterpreter(config.GROQ_API_KEY, undefined, (usage) => logger.info(usage, "llm usage"));
+const llm = new GroqInterpreter(config.GROQ_API_KEY, undefined, (usage) => {
+  logger.info(usage, "llm usage");
+  void costs.add(usage).catch(() => logger.warn("could not save cost record"));
+});
 if (!config.ENCRYPTION_KEY) logger.warn("ENCRYPTION_KEY is empty: stored conversations will not survive a restart");
 
 const secret = config.ENCRYPTION_KEY || randomBytes(32).toString("hex");
@@ -71,7 +77,10 @@ const chat = new ChatService(conversationRepository, ndrRepository, conversation
 new ReminderService(conversationRepository, conversations, config.REMINDER_AFTER_SECONDS * 1000).start();
 
 const app = createApp({
-  ops: { auth, conversations, repository: conversationRepository, events: ndrRepository, chat },
+  ops: { auth, conversations, repository: conversationRepository, events: ndrRepository, chat,
+    costs,
+    costSettings: { usdToInr: config.USD_TO_INR, hostingInrPerMonth: config.HOSTING_INR_PER_MONTH },
+  },
   conversations: config.ENABLE_EVAL_HOOKS ? conversations : undefined,
   logger,
   clientDir: resolve(import.meta.dirname, "../../client/dist"),

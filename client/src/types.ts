@@ -48,6 +48,14 @@ export interface Metrics {
   byBrand: Group[];
   byDay: Group[];
   eventsByReason: Group[];
+  cost: {
+    llmCalls: number;
+    llmInr: number;
+    hostingInr: number;
+    totalInr: number;
+    perRescueInr: number | null;
+    assumptions: { usdToInr: number; hostingInrPerMonth: number };
+  };
 }
 
 export interface NdrRow {

@@ -2,6 +2,7 @@
 import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../src/app.js";
+import { InMemoryCostRepository } from "../../src/repositories/CostRepository.js";
 import { InMemoryNdrRepository } from "../../src/repositories/InMemoryNdrRepository.js";
 import { ChatService } from "../../src/services/chat/ChatService.js";
 import { OperatorAuth } from "../../src/services/ops/auth.js";
@@ -13,7 +14,7 @@ async function startServer() {
   const auth = new OperatorAuth("secret-pass", "k");
   const events = new InMemoryNdrRepository();
   const chat = new ChatService(repository, events, service, "tms-key");
-  const server = createApp({ ops: { auth, conversations: service, repository, events, chat } }).listen(0);
+  const server = createApp({ ops: { auth, conversations: service, repository, events, chat, costs: new InMemoryCostRepository(), costSettings: { usdToInr: 88, hostingInrPerMonth: 600 } } }).listen(0);
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/ops`;
   const call = async (path: string, body?: unknown, token?: string) => {
     const response = await fetch(base + path, {
