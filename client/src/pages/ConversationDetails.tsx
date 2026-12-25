@@ -4,7 +4,7 @@
  * Connected to: route `/ops/conversations/:id` in `App`; uses `api`, `useLive`
  * and `components/ui`.
  */
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "../api";
 import { label, LANGUAGES, Page, StatusBadge } from "../components/ui";
@@ -24,6 +24,18 @@ const VOICE = {
   ended: "Ended",
   declined: "Declined",
 };
+
+const SECONDARY = "rounded-lg border border-slate-300 px-4 py-1.5 font-medium disabled:opacity-40";
+
+/** One labelled detail in the header card. */
+function Fact({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-xs text-slate-500">{name}</dt>
+      <dd className="mt-1 font-medium text-slate-900">{children}</dd>
+    </div>
+  );
+}
 
 export default function ConversationDetails() {
   const { id = "" } = useParams();
@@ -66,23 +78,27 @@ export default function ConversationDetails() {
 
   return (
     <Page title={data.awb} subtitle="Conversation and shipment timeline">
-      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white shadow-sm p-3 text-sm">
-        <span>{data.customer}, {data.city}</span>
-        <span>{data.brand}</span>
-        <span>{label(data.reasonCode)}</span>
-        <span>{LANGUAGES[data.language] ?? data.language}</span>
-        <StatusBadge status={data.status} />
-        <span>Voice call: {VOICE[data.voice]}</span>
-        <button onClick={() => act("call")} disabled={optedOut || data.voice !== "none"} className="ml-auto rounded-lg border border-slate-300 px-3 py-1.5 font-medium disabled:opacity-40">
-          Offer voice call
-        </button>
-        <button onClick={createLink} className="rounded border border-slate-300 px-3 py-1.5 font-medium">
-          Customer link
-        </button>
-        <button onClick={() => act(data.humanTakeover ? "release" : "takeover")} disabled={optedOut}
-          className="rounded bg-blue-700 px-3 py-1.5 font-medium text-white disabled:opacity-40">
-          {data.humanTakeover ? "Return to agent" : "Take over"}
-        </button>
+      <div className="mb-4 rounded-xl border border-slate-200 bg-white text-sm shadow-sm">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 p-4 sm:grid-cols-3 xl:grid-cols-6">
+          <Fact name="Customer">{data.customer}, {data.city}</Fact>
+          <Fact name="Brand">{data.brand}</Fact>
+          <Fact name="Reason">{label(data.reasonCode)}</Fact>
+          <Fact name="Language">{LANGUAGES[data.language] ?? data.language}</Fact>
+          <Fact name="Status"><StatusBadge status={data.status} /></Fact>
+          <Fact name="Voice call">{VOICE[data.voice]}</Fact>
+        </dl>
+        <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-4 py-3">
+          <button onClick={() => act("call")} disabled={optedOut || data.voice !== "none"} className={SECONDARY}>
+            Offer voice call
+          </button>
+          <button onClick={createLink} className={SECONDARY}>
+            Customer link
+          </button>
+          <button onClick={() => act(data.humanTakeover ? "release" : "takeover")} disabled={optedOut}
+            className="rounded-lg bg-blue-700 px-4 py-1.5 font-medium text-white disabled:opacity-40">
+            {data.humanTakeover ? "Return to agent" : "Take over"}
+          </button>
+        </div>
       </div>
       {link && (
         <p className="mb-3 break-all text-sm">
