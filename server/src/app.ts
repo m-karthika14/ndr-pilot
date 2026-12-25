@@ -2,13 +2,14 @@
  * @file Builds the Express application. It does not listen or connect to
  * anything, so tests can use it directly.
  *
- * Connected to: called by `server.ts`; mounts `opsRoutes` and `evalRoutes`, and
+ * Connected to: called by `server.ts`; mounts `opsRoutes`, `chatRoutes` and `evalRoutes`, and
  * turns errors into HTTP responses.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import express, { type ErrorRequestHandler, type Express } from "express";
 import { ZodError } from "zod";
+import { chatRoutes } from "./routes/chatRoutes.js";
 import { evalRoutes } from "./routes/evalRoutes.js";
 import { opsRoutes, type OpsDependencies } from "./routes/opsRoutes.js";
 import { ConflictError, ConversationService, NotFoundError } from "./services/conversation/ConversationService.js";
@@ -29,6 +30,7 @@ export function createApp({ ops, conversations, logger, clientDir }: AppDependen
   app.use(express.json({ limit: "100kb" }));
   app.get("/api/health", (_req, res) => void res.json({ ok: true }));
   app.use("/api/ops", opsRoutes(ops));
+  app.use("/api", chatRoutes(ops.chat));
   if (conversations) app.use("/api/eval", evalRoutes(conversations));
 
   if (clientDir && existsSync(clientDir)) {

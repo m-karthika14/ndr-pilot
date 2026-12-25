@@ -17,6 +17,10 @@ export class InMemoryConversationRepository implements ConversationRepository {
     return structuredClone(this.items.get(id));
   }
 
+  async findByTokenHash(hash: string): Promise<Conversation | undefined> {
+    return structuredClone([...this.items.values()].find((c) => c.chatTokenHash === hash));
+  }
+
   async list(): Promise<Conversation[]> {
     return structuredClone([...this.items.values()]);
   }

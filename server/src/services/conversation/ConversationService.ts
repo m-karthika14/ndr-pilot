@@ -48,8 +48,8 @@ export class ConversationService {
   }
 
   /** Same, for an event already fetched by the poller. */
-  startFromEvent(ndr: NdrEvent, apiKey: string): Promise<{ id: string; messages: string[] }> {
-    return this.open(ndr, apiKey, "auto");
+  startFromEvent(ndr: NdrEvent, apiKey: string, source: "auto" | "demo" = "auto"): Promise<{ id: string; messages: string[] }> {
+    return this.open(ndr, apiKey, source);
   }
 
   private async open(ndr: NdrEvent, apiKey: string, source: Conversation["source"]): Promise<{ id: string; messages: string[] }> {
@@ -103,6 +103,17 @@ export class ConversationService {
       await this.record(conversation, result);
       await this.persist(conversation);
       return result.replies;
+    });
+  }
+
+  /** Sets the customer link; any earlier link stops working. */
+  setChatToken(id: string, hash: string, expiresAt: string): Promise<void> {
+    return this.serially(id, async () => {
+      const conversation = await this.load(id);
+      conversation.chatTokenHash = hash;
+      conversation.chatExpiresAt = expiresAt;
+      this.log(conversation, "chat_link_created");
+      await this.persist(conversation);
     });
   }
 

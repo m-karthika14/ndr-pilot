@@ -17,6 +17,11 @@ export class MongoConversationRepository implements ConversationRepository {
     return found ?? undefined;
   }
 
+  async findByTokenHash(hash: string): Promise<Conversation | undefined> {
+    const found = await ConversationModel.findOne({ chatTokenHash: hash }, { _id: 0, __v: 0 }).lean<Conversation>().exec();
+    return found ?? undefined;
+  }
+
   list(): Promise<Conversation[]> {
     return ConversationModel.find({}, { _id: 0, __v: 0 }).sort({ updatedAt: -1 }).limit(5000).lean<Conversation[]>().exec();
   }

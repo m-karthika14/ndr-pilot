@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../src/app.js";
 import { InMemoryNdrRepository } from "../../src/repositories/InMemoryNdrRepository.js";
+import { ChatService } from "../../src/services/chat/ChatService.js";
 import { OperatorAuth } from "../../src/services/ops/auth.js";
 import { buildAgent, FakeTms, fakeNdr } from "../helpers/agentHarness.js";
 
@@ -10,7 +11,9 @@ async function startServer() {
   const tms = new FakeTms(fakeNdr("CUSTOMER_NOT_REACHABLE"));
   const { service, repository } = buildAgent(tms);
   const auth = new OperatorAuth("secret-pass", "k");
-  const server = createApp({ ops: { auth, conversations: service, repository, events: new InMemoryNdrRepository() } }).listen(0);
+  const events = new InMemoryNdrRepository();
+  const chat = new ChatService(repository, events, service, "tms-key");
+  const server = createApp({ ops: { auth, conversations: service, repository, events, chat } }).listen(0);
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/ops`;
   const call = async (path: string, body?: unknown, token?: string) => {
     const response = await fetch(base + path, {
@@ -20,7 +23,7 @@ async function startServer() {
     });
     return { status: response.status, body: (await response.json()) as Record<string, any> };
   };
-  return { server, call, service, tms };
+  return { server, call, service, tms, chat, events };
 }
 
 describe("ops API", () => {

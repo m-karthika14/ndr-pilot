@@ -22,6 +22,7 @@ import { InMemoryNdrRepository } from "./repositories/InMemoryNdrRepository.js";
 import { MongoConversationRepository } from "./repositories/MongoConversationRepository.js";
 import { MongoNdrRepository } from "./repositories/MongoNdrRepository.js";
 import type { NdrRepository } from "./repositories/NdrRepository.js";
+import { ChatService } from "./services/chat/ChatService.js";
 import { ConversationService } from "./services/conversation/ConversationService.js";
 import { OutreachService } from "./services/conversation/OutreachService.js";
 import { ReminderService } from "./services/conversation/ReminderService.js";
@@ -56,7 +57,8 @@ if (!config.ENCRYPTION_KEY) logger.warn("ENCRYPTION_KEY is empty: stored convers
 const secret = config.ENCRYPTION_KEY || randomBytes(32).toString("hex");
 const auth = new OperatorAuth(config.OPS_PASSWORD, secret);
 const server = createServer();
-const notify = createRealtime(server, auth);
+// `chat` is created below; sockets only connect after start-up has finished.
+const notify = createRealtime(server, auth, async (token) => (await chat.find(token)).id);
 
 const conversations = new ConversationService({
   repository: conversationRepository,
@@ -65,10 +67,11 @@ const conversations = new ConversationService({
   secrets: new SecretBox(secret),
   onChange: notify,
 });
+const chat = new ChatService(conversationRepository, ndrRepository, conversations, config.TMS_API_KEY);
 new ReminderService(conversationRepository, conversations, config.REMINDER_AFTER_SECONDS * 1000).start();
 
 const app = createApp({
-  ops: { auth, conversations, repository: conversationRepository, events: ndrRepository },
+  ops: { auth, conversations, repository: conversationRepository, events: ndrRepository, chat },
   conversations: config.ENABLE_EVAL_HOOKS ? conversations : undefined,
   logger,
   clientDir: resolve(import.meta.dirname, "../../client/dist"),

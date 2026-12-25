@@ -10,6 +10,7 @@ const conversationSchema = new mongoose.Schema(
     id: { type: String, required: true, unique: true },
     awb: { type: String, index: true },
     status: { type: String, index: true },
+    chatTokenHash: { type: String, unique: true, sparse: true },
   },
   // The other fields are typed by the `Conversation` interface.
   { strict: false, collection: "conversations", minimize: false },

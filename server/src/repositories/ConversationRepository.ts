@@ -23,8 +23,11 @@ export interface TimelineEvent {
 
 export interface Conversation {
   id: string;
-  /** "auto" = started by outreach; "eval" = started through the test hooks. */
-  source: "auto" | "eval";
+  /** "auto" = started by outreach; "eval" = started through the test hooks; "demo" = from the landing page. */
+  source: "auto" | "eval" | "demo";
+  /** Hash of the customer chat link token, and when it stops working. */
+  chatTokenHash?: string;
+  chatExpiresAt?: string;
   awb: string;
   brand: string;
   reasonCode: ReasonCode;
@@ -49,6 +52,7 @@ export interface ConversationRepository {
   save(conversation: Conversation): Promise<void>;
   get(id: string): Promise<Conversation | undefined>;
   list(): Promise<Conversation[]>;
+  findByTokenHash(hash: string): Promise<Conversation | undefined>;
   /** Records that this phone (hashed, per tenant) must not be messaged again. */
   suppress(key: string): Promise<void>;
   isSuppressed(key: string): Promise<boolean>;

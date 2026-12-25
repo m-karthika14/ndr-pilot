@@ -7,6 +7,7 @@
  */
 import { Router, type RequestHandler } from "express";
 import { z } from "zod";
+import type { ChatService } from "../services/chat/ChatService.js";
 import type { ConversationRepository } from "../repositories/ConversationRepository.js";
 import type { NdrRepository } from "../repositories/NdrRepository.js";
 import { NotFoundError, type ConversationService } from "../services/conversation/ConversationService.js";
@@ -20,6 +21,7 @@ export interface OpsDependencies {
   conversations: ConversationService;
   repository: ConversationRepository;
   events: NdrRepository;
+  chat: ChatService;
 }
 
 const FILTERS = ["status", "reasonCode", "brand", "language"] as const;
@@ -30,7 +32,7 @@ const requireOperator = (auth: OperatorAuth): RequestHandler => (req, res, next)
   res.status(401).json({ error: "Please log in" });
 };
 
-export function opsRoutes({ auth, conversations, repository, events }: OpsDependencies): Router {
+export function opsRoutes({ auth, conversations, repository, events, chat }: OpsDependencies): Router {
   const router = Router();
 
   router.post("/login", (req, res) => {
@@ -74,6 +76,10 @@ export function opsRoutes({ auth, conversations, repository, events }: OpsDepend
     const { text } = z.object({ text: z.string().trim().min(1).max(2000) }).parse(req.body);
     await conversations.sendAsOperator(req.params.id, text);
     res.json({ ok: true });
+  });
+
+  router.post("/conversations/:id/link", async (req, res) => {
+    res.json({ token: await chat.createLink(req.params.id) });
   });
 
   router.get("/metrics", async (_req, res) => {
