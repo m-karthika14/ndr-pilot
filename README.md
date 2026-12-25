@@ -3,6 +3,7 @@
 AI-assisted recovery of failed deliveries (Dellivery NDR rescue).
 
 - Live: https://ndr-pilot.onrender.com (pick "Start chat" to play a customer)
+- Discovery note: [docs/discovery.md](docs/discovery.md) · Design: [ARCHITECTURE.md](ARCHITECTURE.md)
 - Operations console: `/ops`, test password `ndrpilot-demo` (unless `OPS_PASSWORD` is set)
 
 ## Feature status
@@ -54,3 +55,4 @@ The pilot pack is not committed. To use it, unzip `ndr_events.jsonl` and
 - 25 Dec: AI coding assistant: conversation agent, evaluation hooks and eval harness.
 - 25 Dec: AI coding assistant: automatic outreach, operations console and deployment setup.
 - 25 Dec: AI coding assistant: customer chat, chat links and landing page.
+- 25 Dec: AI coding assistant: console redesign, navigation and discovery note.
