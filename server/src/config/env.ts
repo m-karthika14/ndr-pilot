@@ -1,0 +1,34 @@
+/**
+ * @file Loads and validates configuration from environment variables.
+ *
+ * Connected to: `server.ts` calls `loadConfig()` once and passes plain values to
+ * the other modules, so no other file reads `process.env`.
+ */
+import { z } from "zod";
+
+/** Schema for every environment variable the server understands. */
+const envSchema = z.object({
+  PORT: z.coerce.number().int().positive().default(3000),
+  TMS_BASE_URL: z.url().default("https://d2fx6o52qv8n2b.cloudfront.net"),
+  TMS_API_KEY: z.string().default(""),
+  MONGODB_URI: z.string().default(""),
+  GROQ_API_KEY: z.string().default(""),
+  MONGODB_DB: z.string().default("ndrpilot"),
+  ENCRYPTION_KEY: z.string().default(""),
+  ENABLE_EVAL_HOOKS: z.stringbool().default(false),
+  REMINDER_AFTER_SECONDS: z.coerce.number().int().positive().default(1800),
+  NDR_POLL_INTERVAL_SECONDS: z.coerce.number().int().min(0).default(300),
+});
+
+/** Validated server configuration. */
+export type AppConfig = z.infer<typeof envSchema>;
+
+/**
+ * Validates the environment and returns typed configuration.
+ *
+ * @param source Variables to read; defaults to the process environment.
+ * @throws if a variable has an invalid value, so the server fails at start-up.
+ */
+export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
+  return envSchema.parse(source);
+}
