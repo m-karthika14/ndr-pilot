@@ -60,7 +60,32 @@ Design choices:
 - Rules run first: faster, free, private, and the Groq free tier allows only 100 requests a day per model.
 - Graph memory is checkpointed per conversation; API keys are passed per run and never checkpointed.
 
-Planned: customer chat, operations console and takeover, metrics, brand config, voice.
+## Operations console (module 3)
+
+One Render service: Express serves the API, Socket.IO and the built React app.
+
+```mermaid
+flowchart LR
+  poller[NdrPoller] --> outreach[OutreachService] --> svc[ConversationService]
+  ui[client/ React console] -->|/api/ops| ops[routes/opsRoutes] --> svc
+  ops --> auth[OperatorAuth]
+  ops --> metrics[metrics + views]
+  svc -->|changed id| socket[realtime/socket] -->|Socket.IO| ui
+```
+
+| File | Job |
+|---|---|
+| `server/src/services/conversation/OutreachService.ts` | Starts chats for new NDRs, up to a cap |
+| `server/src/routes/opsRoutes.ts` | Login, list, detail, takeover, reply, metrics |
+| `server/src/services/ops/` | Token auth, metric definitions, safe views |
+| `server/src/realtime/socket.ts` | Live "something changed" events |
+| `client/src/App.tsx`, `pages/`, `components/` | Console screens |
+| `client/src/api.ts`, `hooks.ts` | Server calls and live reload |
+
+Trade-off: one shared operator password is enough for a pilot demo; real use needs
+per-user accounts.
+
+Planned: customer chat page, brand config, cost per rescue, voice.
 
 ## What each file does (all under `server/src`)
 

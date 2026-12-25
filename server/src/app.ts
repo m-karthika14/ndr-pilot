@@ -5,6 +5,8 @@
  * Connected to: called by `server.ts`; mounts `opsRoutes` and `evalRoutes`, and
  * turns errors into HTTP responses.
  */
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import express, { type ErrorRequestHandler, type Express } from "express";
 import { ZodError } from "zod";
 import { evalRoutes } from "./routes/evalRoutes.js";
@@ -18,14 +20,25 @@ export interface AppDependencies {
   /** Present only when the evaluation hooks are enabled. */
   conversations?: ConversationService;
   logger?: Logger;
+  /** Folder of the built React app, served on the same URL as the API. */
+  clientDir?: string;
 }
 
-export function createApp({ ops, conversations, logger }: AppDependencies): Express {
+export function createApp({ ops, conversations, logger, clientDir }: AppDependencies): Express {
   const app = express();
   app.use(express.json({ limit: "100kb" }));
   app.get("/api/health", (_req, res) => void res.json({ ok: true }));
   app.use("/api/ops", opsRoutes(ops));
   if (conversations) app.use("/api/eval", evalRoutes(conversations));
+
+  if (clientDir && existsSync(clientDir)) {
+    app.use(express.static(clientDir));
+    // Browser routes such as /ops are handled by React, so send them the page.
+    app.use((req, res, next) => {
+      if (req.method !== "GET" || req.path.startsWith("/api/")) return next();
+      res.sendFile(join(clientDir, "index.html"));
+    });
+  }
 
   const onError: ErrorRequestHandler = (error, _req, res, _next) => {
     const status =

@@ -2,6 +2,9 @@
 
 AI-assisted recovery of failed deliveries (Dellivery NDR rescue).
 
+- Live: https://ndr-pilot.onrender.com
+- Operations console: `/ops`, test password `ndrpilot-demo` (unless `OPS_PASSWORD` is set)
+
 ## Feature status
 
 | Feature | Status |
@@ -12,20 +15,28 @@ AI-assisted recovery of failed deliveries (Dellivery NDR rescue).
 | Reminder, STOP, PII masking, timeline | Built, tested |
 | MongoDB storage and LangGraph checkpoints | Built, run against Atlas |
 | Eval harness | 300/300 with rules only; the rules were tuned on these samples |
-| Customer chat, ops console, takeover, metrics, voice, deployment | Not built yet |
+| Automatic outreach for new failed deliveries | Built, tested |
+| Ops console: filters, conversation view, takeover, metrics | Built |
+| Deployment (Render) | Live |
+| Customer chat page, brand config, cost per rescue, voice | Not built yet |
 
 ## Setup (Node 22+)
 
 ```sh
-cd server
-npm install
-cp .env.example .env   # fill in the keys listed there
+cp server/.env.example server/.env   # fill in the keys listed there
+npm run build                        # installs and builds client and server
+npm start                            # http://localhost:3000/ops
 npm test
-npm run smoke          # read-only check against the sandbox
-npm run check          # MongoDB and Groq connections
-npm run eval           # replay the 300 samples (needs data/)
-npm run dev            # http://localhost:3000/api/health
 ```
+
+For development run `npm run dev` in `server/` and in `client/` (`npx vite`).
+In `server/`: `npm run check` tests MongoDB and Groq, `npm run eval` replays the
+300 samples (needs `data/`).
+
+## Deploy (Render)
+
+Node web service, Root Directory empty, Build `npm run build`, Start `npm start`,
+health check `/api/health`, plus the variables from `server/.env.example`.
 
 On Windows, if every test file fails with `reading 'config'`, `cd` to the folder
 using an uppercase drive letter (`K:` rather than `k:`).
@@ -37,3 +48,4 @@ The pilot pack is not committed. To use it, unzip `ndr_events.jsonl` and
 
 - 25 Dec: Claude Code: planning review, sandbox probing, TMS integration module and tests.
 - 25 Dec: Claude Code: conversation agent, evaluation hooks and eval harness.
+- 25 Dec: Claude Code: automatic outreach, operations console and deployment setup.

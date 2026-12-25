@@ -7,6 +7,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
+import { resolve } from "node:path";
 import { MemorySaver, type BaseCheckpointSaver } from "@langchain/langgraph";
 import { MongoDBSaver } from "@langchain/langgraph-checkpoint-mongodb";
 import mongoose from "mongoose";
@@ -70,6 +71,7 @@ const app = createApp({
   ops: { auth, conversations, repository: conversationRepository, events: ndrRepository },
   conversations: config.ENABLE_EVAL_HOOKS ? conversations : undefined,
   logger,
+  clientDir: resolve(import.meta.dirname, "../../client/dist"),
 });
 // Socket.IO already listens on this server and handles its own path.
 server.on("request", (req, res) => {
