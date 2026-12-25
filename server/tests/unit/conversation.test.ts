@@ -1,0 +1,63 @@
+/** @file End-to-end tests of the agent: real service and graph, fake TMS. */
+import { describe, expect, it } from "vitest";
+import { isOptOut, understandByRules } from "../../src/services/understanding/rules.js";
+import { maskPii } from "../../src/services/safety/pii.js";
+import { buildAgent, FakeTms, fakeNdr } from "../helpers/agentHarness.js";
+
+async function chat(tms: FakeTms, turns: string[]) {
+  const agent = buildAgent(tms);
+  const { id, messages } = await agent.service.start("AWB1", "key");
+  const replies: string[][] = [messages];
+  for (const turn of turns) replies.push(await agent.service.receive(id, turn));
+  return { ...agent, id, replies, conversation: (await agent.repository.get(id))! };
+}
+
+describe("conversation agent", () => {
+  it("writes only after the customer confirms", async () => {
+    const tms = new FakeTms(fakeNdr("CUSTOMER_NOT_REACHABLE"));
+    const { service, id } = await chat(tms, ["Deliver tomorrow evening"]);
+    expect(tms.writes).toHaveLength(0);
+    await service.receive(id, "yes");
+    await service.receive(id, "yes");
+    expect(tms.writes.map((w) => w.operation)).toEqual(["reattempt"]);
+  });
+
+  it("never books a Sunday or more than 3 days ahead", async () => {
+    const tms = new FakeTms(fakeNdr("CUSTOMER_NOT_REACHABLE"));
+    const { replies } = await chat(tms, ["Sunday morning", "yes"]);
+    expect(tms.writes).toHaveLength(0);
+    expect(replies[1]![0]).toContain("3 days");
+  });
+
+  it("asks again for an unserviceable pincode", async () => {
+    const tms = new FakeTms(fakeNdr("ADDRESS_ISSUE"));
+    const { replies } = await chat(tms, ["House 5, MG Road, near Temple, pincode 999999", "411021", "yes"]);
+    expect(replies[1]![0]).toContain("don't deliver");
+    expect(tms.writes[0]!.body).toMatchObject({ line1: "House 5, MG Road", landmark: "Temple", pincode: "411021" });
+  });
+
+  it("sends nothing after STOP, and does not contact that phone again", async () => {
+    const tms = new FakeTms(fakeNdr("CUSTOMER_REFUSED"));
+    const { service, id, replies } = await chat(tms, ["STOP"]);
+    expect(replies[1]).toHaveLength(1);
+    expect(await service.receive(id, "deliver tomorrow")).toEqual([]);
+    expect((await service.start("AWB1", "key")).messages).toEqual([]);
+    expect(tms.writes.map((w) => w.operation)).toEqual(["opt-out"]);
+  });
+
+  it("replies in the customer's script", async () => {
+    const { replies } = await chat(new FakeTms(fakeNdr("COD_NOT_READY")), ["நாளை மாலை"]);
+    expect(replies[1]![0]).toMatch(/[\u0B80-\u0BFF]/);
+  });
+
+  it("tells abuse apart from an opt-out", () => {
+    expect(isOptOut("STOP.")).toBe(true);
+    expect(isOptOut("stop wasting my time")).toBe(false);
+    expect(understandByRules("stop wasting my time").intent).toBe("abusive");
+  });
+
+  it("keeps personal data out of LLM prompts", () => {
+    const masked = maskPii("I am Asha, 9000012345, Flat 302, pincode 411021", ["Asha Rao"]);
+    for (const secret of ["Asha", "9000012345", "302", "411021"]) expect(masked).not.toContain(secret);
+  });
+});
