@@ -1,0 +1,68 @@
+/**
+ * @file Entry point and composition root: the only place that chooses concrete
+ * implementations and wires them together.
+ *
+ * Connected to: config, `app`, the repositories, the TMS client registry, the
+ * agent graph, `ConversationService`, `ReminderService` and `NdrPoller`.
+ */
+import { randomBytes } from "node:crypto";
+import { MemorySaver, type BaseCheckpointSaver } from "@langchain/langgraph";
+import { MongoDBSaver } from "@langchain/langgraph-checkpoint-mongodb";
+import mongoose from "mongoose";
+import { buildNdrGraph } from "./agents/ndrGraph/graph.js";
+import { createApp } from "./app.js";
+import { loadConfig } from "./config/env.js";
+import type { ConversationRepository } from "./repositories/ConversationRepository.js";
+import { InMemoryConversationRepository } from "./repositories/InMemoryConversationRepository.js";
+import { InMemoryNdrRepository } from "./repositories/InMemoryNdrRepository.js";
+import { MongoConversationRepository } from "./repositories/MongoConversationRepository.js";
+import { MongoNdrRepository } from "./repositories/MongoNdrRepository.js";
+import type { NdrRepository } from "./repositories/NdrRepository.js";
+import { ConversationService } from "./services/conversation/ConversationService.js";
+import { ReminderService } from "./services/conversation/ReminderService.js";
+import { NdrIngestionService } from "./services/ndr/NdrIngestionService.js";
+import { NdrPoller } from "./services/ndr/NdrPoller.js";
+import { TmsClientRegistry } from "./services/tms/TmsClientRegistry.js";
+import { GroqInterpreter } from "./services/understanding/GroqInterpreter.js";
+import { HybridInterpreter } from "./services/understanding/HybridInterpreter.js";
+import { SecretBox } from "./utils/crypto.js";
+import { createLogger } from "./utils/logger.js";
+
+const config = loadConfig();
+const logger = createLogger();
+
+let ndrRepository: NdrRepository = new InMemoryNdrRepository();
+let conversationRepository: ConversationRepository = new InMemoryConversationRepository();
+let checkpointer: BaseCheckpointSaver = new MemorySaver();
+if (config.MONGODB_URI) {
+  await mongoose.connect(config.MONGODB_URI, { dbName: config.MONGODB_DB });
+  ndrRepository = new MongoNdrRepository();
+  conversationRepository = new MongoConversationRepository();
+  // Mongoose ships its own copy of the driver types, hence the cast.
+  checkpointer = new MongoDBSaver({ client: mongoose.connection.getClient() as never, dbName: config.MONGODB_DB });
+} else {
+  logger.warn("MONGODB_URI is empty: using the in-memory store");
+}
+
+const registry = new TmsClientRegistry(config.TMS_BASE_URL, logger);
+const llm = new GroqInterpreter(config.GROQ_API_KEY, undefined, (usage) => logger.info(usage, "llm usage"));
+if (!config.ENCRYPTION_KEY) logger.warn("ENCRYPTION_KEY is empty: stored conversations will not survive a restart");
+
+const conversations = new ConversationService({
+  repository: conversationRepository,
+  graph: buildNdrGraph(new HybridInterpreter(llm), checkpointer),
+  tmsFor: (apiKey) => registry.forKey(apiKey),
+  secrets: new SecretBox(config.ENCRYPTION_KEY || randomBytes(32).toString("hex")),
+});
+new ReminderService(conversationRepository, conversations, config.REMINDER_AFTER_SECONDS * 1000).start();
+
+createApp({
+  ndrRepository,
+  conversations: config.ENABLE_EVAL_HOOKS ? conversations : undefined,
+  logger,
+}).listen(config.PORT, () => logger.info({ port: config.PORT }, "server started"));
+
+if (config.TMS_API_KEY) {
+  const ingestion = new NdrIngestionService(registry.forKey(config.TMS_API_KEY), ndrRepository);
+  new NdrPoller(ingestion, config.NDR_POLL_INTERVAL_SECONDS * 1000, logger).start();
+}
