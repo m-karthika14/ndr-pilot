@@ -1,0 +1,102 @@
+# Architecture
+
+This describes what is built. Planned parts are marked as such.
+
+## Module map (module 1: TMS integration)
+
+```mermaid
+flowchart TD
+  server[server.ts<br/>composition root] --> env[config/env.ts]
+  server --> app[app.ts]
+  server --> poller[NdrPoller]
+  app --> routes[routes/ndrRoutes]
+  routes --> mask[utils/mask]
+  routes --> repo[(NdrRepository<br/>in-memory or Mongo)]
+  poller --> ingest[NdrIngestionService]
+  ingest --> repo
+  ingest --> client[TmsClient]
+  actions[TmsActionService<br/>write-backs] --> client
+  actions --> spec[actions.ts]
+  registry[TmsClientRegistry<br/>one client per API key] --> client
+  client --> http[TmsHttpClient]
+  http --> limiter[RateLimiter]
+  http --> tms{{TMS sandbox}}
+```
+
+## Conversation agent (module 2)
+
+```mermaid
+flowchart LR
+  hooks[routes/evalRoutes] --> svc[ConversationService]
+  timer[ReminderService] --> svc
+  svc --> repo[(ConversationRepository)]
+  svc --> graph
+  subgraph graph [LangGraph, one run per message]
+    u[understand] --> p[checkPincode] --> d[decide] --> a[act] --> r[respond]
+    d --> r
+  end
+  u --> hybrid[HybridInterpreter] --> rules[rules + addressParser]
+  hybrid -->|only if unclear, masked| groq[GroqInterpreter]
+  d --> engine[recovery/engine]
+  a --> actions[TmsActionService]
+  r --> templates
+```
+
+| File | Job |
+|---|---|
+| `agents/ndrGraph/graph.ts` | The workflow and its state |
+| `services/conversation/ConversationService.ts` | Start, receive, timeline, STOP list, per-conversation lock |
+| `services/conversation/ReminderService.ts` | One reminder, then hand-over |
+| `services/conversation/templates.ts` | All customer-facing text in four languages |
+| `services/recovery/engine.ts` | Business rules; no I/O |
+| `services/understanding/*` | Rules, address parser, language detection, Groq |
+| `services/safety/pii.ts` | Masking before the LLM |
+| `repositories/*Conversation*`, `models/ConversationModel.ts` | Conversations, messages, timeline, suppressions |
+| `routes/evalRoutes.ts` | The two required test hooks |
+| `utils/crypto.ts`, `utils/dates.ts` | Key encryption and hashing; IST dates |
+
+Design choices:
+- The LLM only classifies. It never writes customer text or picks a write, so it cannot promise anything.
+- Rules run first: faster, free, private, and the Groq free tier allows only 100 requests a day per model.
+- Graph memory is checkpointed per conversation; API keys are passed per run and never checkpointed.
+
+Planned: customer chat, operations console and takeover, metrics, brand config, voice.
+
+## What each file does (all under `server/src`)
+
+| File | Job | Used by |
+|---|---|---|
+| `server.ts` | Picks implementations and starts everything | entry point |
+| `app.ts` | Builds the Express app | `server.ts` |
+| `config/env.ts` | Validates environment variables | `server.ts`, smoke script |
+| `utils/clock.ts` | Time, replaceable in tests | limiter, HTTP client |
+| `utils/logger.ts` | Logging with redaction | server, HTTP client, poller |
+| `utils/mask.ts` | Masks customer data in responses | routes |
+| `services/tms/types.ts` | TMS data shapes | TMS layer, repositories |
+| `services/tms/errors.ts` | "Refused" versus "unknown outcome" | HTTP client, write service |
+| `services/tms/RateLimiter.ts` | 30/min per key, live calls first | HTTP client, registry |
+| `services/tms/TmsHttpClient.ts` | Auth, timeouts, retries, backoff | `TmsClient` |
+| `services/tms/TmsClient.ts` | One method per endpoint | ingestion, write service |
+| `services/tms/TmsClientRegistry.ts` | One client and limiter per API key | `server.ts`, smoke script |
+| `services/tms/actions.ts` | Each write: endpoint, body, "already done?" | write service |
+| `services/tms/TmsActionService.ts` | At-most-once write-backs | agent graph |
+| `services/ndr/NdrIngestionService.ts` | Pages through open NDRs | poller |
+| `services/ndr/NdrPoller.ts` | Timer around ingestion | `server.ts` |
+| `repositories/NdrRepository.ts` | Storage contract | ingestion, routes |
+| `repositories/InMemoryNdrRepository.ts` | Store without a database | `server.ts`, tests |
+| `repositories/MongoNdrRepository.ts` | MongoDB store | `server.ts` |
+| `models/NdrEventModel.ts` | Mongoose schema | Mongo repository |
+| `routes/ndrRoutes.ts` | `GET /api/ndr`, masked | `app.ts` |
+
+## Sandbox behaviour observed
+
+- Connections are often reset, so network errors are retried like 5xx (8 attempts).
+- It accepts a re-attempt on a shipment already marked `RTO_CONFIRMED`, so `TmsActionService` blocks that.
+- Prepaid sets `PREPAID_PENDING` and returns a `payment_link`.
+- A bad date returns `422 BAD_DATE`; an unserved pincode returns `422 NOT_SERVICEABLE`.
+
+## Trade-offs
+
+- The rate limiter lives in memory: fine for one server instance, not for several.
+- Without `MONGODB_URI` data is lost on restart.
+- The write service reads before writing: one extra request against the limit, in exchange for not double-booking.
