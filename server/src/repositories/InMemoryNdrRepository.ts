@@ -21,6 +21,12 @@ export class InMemoryNdrRepository implements NdrRepository {
     return this.events.size;
   }
 
+  async countByReason(): Promise<{ key: string; total: number }[]> {
+    const totals = new Map<string, number>();
+    for (const e of this.events.values()) totals.set(e.reason_code, (totals.get(e.reason_code) ?? 0) + 1);
+    return [...totals].map(([key, total]) => ({ key, total })).sort((a, b) => b.total - a.total);
+  }
+
   async list(limit: number): Promise<NdrEvent[]> {
     return [...this.events.values()]
       .sort((a, b) => b.attempted_at.localeCompare(a.attempted_at))

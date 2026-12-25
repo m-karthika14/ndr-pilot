@@ -83,7 +83,7 @@ export function opsRoutes({ auth, conversations, repository, events, chat }: Ops
   });
 
   router.get("/metrics", async (_req, res) => {
-    res.json({ ...computeMetrics(await repository.list()), ndrEvents: await events.count() });
+    res.json({ ...computeMetrics(await repository.list()), ndrEvents: await events.count(), eventsByReason: await events.countByReason() });
   });
 
   return router;

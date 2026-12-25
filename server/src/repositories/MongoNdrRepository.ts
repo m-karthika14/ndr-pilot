@@ -23,6 +23,14 @@ export class MongoNdrRepository implements NdrRepository {
     return NdrEventModel.countDocuments().exec();
   }
 
+  async countByReason(): Promise<{ key: string; total: number }[]> {
+    const rows = await NdrEventModel.aggregate<{ _id: string; total: number }>([
+      { $group: { _id: "$reason_code", total: { $sum: 1 } } },
+      { $sort: { total: -1 } },
+    ]);
+    return rows.map((row) => ({ key: row._id, total: row.total }));
+  }
+
   async list(limit: number): Promise<NdrEvent[]> {
     return NdrEventModel.find({}, { _id: 0, __v: 0, createdAt: 0, updatedAt: 0 }).sort({ attempted_at: -1 }).limit(limit).lean<NdrEvent[]>().exec();
   }

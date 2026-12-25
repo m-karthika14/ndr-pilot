@@ -9,9 +9,22 @@
  *
  * Connected to: used by `routes/opsRoutes`.
  */
+import { todayIst } from "../../utils/dates.js";
 import type { Conversation } from "../../repositories/ConversationRepository.js";
 
 const RESCUE_OUTCOMES = new Set(["reattempt", "address", "prepaid"]);
+
+/** Conversations and rescues per value of one field, largest first. */
+function breakdown(conversations: Conversation[], key: (c: Conversation) => string) {
+  const groups = new Map<string, { key: string; total: number; rescued: number }>();
+  for (const c of conversations) {
+    const group = groups.get(key(c)) ?? { key: key(c), total: 0, rescued: 0 };
+    group.total++;
+    if (RESCUE_OUTCOMES.has(c.outcome ?? "")) group.rescued++;
+    groups.set(group.key, group);
+  }
+  return [...groups.values()].sort((a, b) => b.total - a.total);
+}
 
 export function computeMetrics(conversations: Conversation[]) {
   const count = (test: (c: Conversation) => boolean) => conversations.filter(test).length;
@@ -36,6 +49,12 @@ export function computeMetrics(conversations: Conversation[]) {
     handoffs: count((c) => c.status === "handoff"),
     returns: count((c) => c.outcome === "rto"),
     optOuts: count((c) => c.status === "opted_out"),
+    byReason: breakdown(conversations, (c) => c.reasonCode),
+    byStatus: breakdown(conversations, (c) => c.status),
+    byLanguage: breakdown(conversations, (c) => c.language),
+    byBrand: breakdown(conversations, (c) => c.brand),
+    /** Conversations started per IST day, oldest first. */
+    byDay: breakdown(conversations, (c) => todayIst(Date.parse(c.createdAt))).sort((a, b) => a.key.localeCompare(b.key)),
     failedWrites: count((c) => c.timeline.some((e) => e.event.startsWith("tms_") && /rejected|unconfirmed/.test(e.detail ?? ""))),
   };
 }
