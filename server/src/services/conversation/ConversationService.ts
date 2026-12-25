@@ -89,10 +89,12 @@ export class ConversationService {
   }
 
   /** Handles one customer message; resolves after any TMS write has finished. */
-  receive(id: string, text: string): Promise<string[]> {
+  receive(id: string, text: string, channel?: "voice"): Promise<string[]> {
     return this.serially(id, async () => {
       const conversation = await this.load(id);
-      this.addMessage(conversation, "customer", text);
+      // Only a call that was actually started counts as voice.
+      const spoken = channel === "voice" && conversation.voice?.startedAt && !conversation.voice.endedAt ? "voice" : undefined;
+      this.addMessage(conversation, "customer", text, spoken);
       this.log(conversation, "customer_message");
 
       // After STOP nothing is sent; during takeover only the operator replies.
@@ -114,7 +116,7 @@ export class ConversationService {
         brand: await this.brands.get(conversation.brand),
       };
       const result = (await this.deps.graph.invoke({ text }, this.config(id, run))) as AgentState;
-      await this.record(conversation, result);
+      await this.record(conversation, result, spoken);
       await this.persist(conversation);
       return result.replies;
     });
@@ -154,6 +156,58 @@ export class ConversationService {
     });
   }
 
+  /** An operator offers the voice call by hand. */
+  requestVoiceCall(id: string): Promise<void> {
+    return this.serially(id, async () => {
+      const conversation = await this.load(id);
+      this.assertCallable(conversation);
+      if (conversation.voice) throw new ConflictError("This conversation has already had its call");
+      if (!(await this.brands.get(conversation.brand)).voiceEnabled) throw new ConflictError("This brand has voice calls turned off");
+      this.queueVoice(conversation);
+      await this.persist(conversation);
+    });
+  }
+
+  /** The customer answers the queued call. */
+  startVoiceCall(id: string): Promise<void> {
+    return this.serially(id, async () => {
+      const conversation = await this.load(id);
+      this.assertCallable(conversation);
+      if (!conversation.voice || conversation.voice.startedAt) throw new ConflictError("There is no call to answer");
+      conversation.voice.startedAt = this.timestamp();
+      conversation.updatedAt = conversation.voice.startedAt;
+      this.log(conversation, "voice_call_started");
+      await this.persist(conversation);
+    });
+  }
+
+  /** Hang up, or decline if it was never answered. */
+  endVoiceCall(id: string): Promise<void> {
+    return this.serially(id, async () => {
+      const conversation = await this.load(id);
+      if (!conversation.voice || conversation.voice.endedAt) return;
+      conversation.voice.endedAt = this.timestamp();
+      conversation.updatedAt = conversation.voice.endedAt;
+      this.log(conversation, conversation.voice.startedAt ? "voice_call_ended" : "voice_call_declined");
+      await this.persist(conversation);
+    });
+  }
+
+  /** No call after STOP, during takeover, or once the shipment is sorted. */
+  private assertCallable(conversation: Conversation): void {
+    if (conversation.status !== "awaiting_customer" && conversation.status !== "handoff") {
+      throw new ConflictError("This conversation is not open for a call");
+    }
+    if (conversation.humanTakeover) throw new ConflictError("An operator is handling this conversation");
+  }
+
+  private queueVoice(conversation: Conversation): void {
+    if (conversation.voice) return;
+    conversation.voice = { queuedAt: this.timestamp() };
+    conversation.updatedAt = conversation.voice.queuedAt;
+    this.log(conversation, "voice_call_queued");
+  }
+
   /** Sends the single reminder, or hands over if one was already sent. */
   followUp(id: string): Promise<void> {
     return this.serially(id, async () => {
@@ -162,6 +216,7 @@ export class ConversationService {
       if (conversation.reminderSentAt) {
         conversation.status = "handoff";
         this.log(conversation, "handoff", "no reply after reminder");
+        if ((await this.brands.get(conversation.brand)).voiceEnabled) this.queueVoice(conversation);
       } else {
         conversation.reminderSentAt = this.timestamp();
         this.addMessage(conversation, "agent", render({ key: "reminder" }, conversation.language));
@@ -172,7 +227,7 @@ export class ConversationService {
   }
 
   /** Copies the result of one agent run onto the conversation record. */
-  private async record(conversation: Conversation, result: AgentState): Promise<void> {
+  private async record(conversation: Conversation, result: AgentState, channel?: "voice"): Promise<void> {
     conversation.language = result.language;
     conversation.status = result.memory.status;
     this.log(conversation, "understood", result.heard.intent);
@@ -187,7 +242,7 @@ export class ConversationService {
     if (conversation.status === "opted_out") await this.deps.repository.suppress(this.suppressionKey(conversation));
     if (conversation.status === "resolved") conversation.resolvedAt ??= this.timestamp();
     if (conversation.status === "handoff") this.log(conversation, "handoff");
-    for (const reply of result.replies) this.addMessage(conversation, "agent", reply);
+    for (const reply of result.replies) this.addMessage(conversation, "agent", reply, channel);
   }
 
   /** Saves and tells listeners (the ops console) that the record changed. */
@@ -235,9 +290,9 @@ export class ConversationService {
     return conversation;
   }
 
-  private addMessage(conversation: Conversation, from: Message["from"], text: string): void {
+  private addMessage(conversation: Conversation, from: Message["from"], text: string, channel?: "voice"): void {
     conversation.updatedAt = this.timestamp();
-    conversation.messages.push({ from, text, at: conversation.updatedAt });
+    conversation.messages.push({ from, text, at: conversation.updatedAt, ...(channel ? { channel } : {}) });
   }
 
   private log(conversation: Conversation, event: string, detail?: string): void {

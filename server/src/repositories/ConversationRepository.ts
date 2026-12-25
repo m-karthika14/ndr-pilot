@@ -13,6 +13,8 @@ export interface Message {
   from: "agent" | "customer" | "operator";
   text: string;
   at: string;
+  /** Set for messages spoken or heard on a voice call. */
+  channel?: "voice";
 }
 
 export interface TimelineEvent {
@@ -41,6 +43,8 @@ export interface Conversation {
   humanTakeover: boolean;
   outcome?: string;
   reminderSentAt?: string;
+  /** The single voice call this conversation may get. */
+  voice?: { queuedAt: string; startedAt?: string; endedAt?: string };
   createdAt: string;
   updatedAt: string;
   resolvedAt?: string;

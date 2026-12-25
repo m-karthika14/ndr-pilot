@@ -64,7 +64,10 @@ export default function ConversationDetails() {
         <span>{label(data.reasonCode)}</span>
         <span>{LANGUAGES[data.language] ?? data.language}</span>
         <StatusBadge status={data.status} />
-        <button onClick={createLink} className="ml-auto rounded border border-slate-300 px-3 py-1.5 font-medium">
+        <button onClick={() => act("call")} disabled={optedOut} className="ml-auto rounded-lg border border-slate-300 px-3 py-1.5 font-medium disabled:opacity-40">
+          Offer voice call
+        </button>
+        <button onClick={createLink} className="rounded border border-slate-300 px-3 py-1.5 font-medium">
           Customer link
         </button>
         <button onClick={() => act(data.humanTakeover ? "release" : "takeover")} disabled={optedOut}
@@ -86,7 +89,7 @@ export default function ConversationDetails() {
             {data.messages.map((message, index) => (
               <li key={index} className={`w-fit max-w-[85%] rounded-lg px-3 py-2 text-sm ${BUBBLE[message.from]}`}>
                 <p className="whitespace-pre-wrap break-words">{message.text}</p>
-                <p className="mt-1 text-[11px] text-slate-500">{message.from} · {new Date(message.at).toLocaleTimeString()}</p>
+                <p className="mt-1 text-[11px] text-slate-500">{message.from}{message.channel === "voice" && " (voice)"} · {new Date(message.at).toLocaleTimeString()}</p>
               </li>
             ))}
           </ul>

@@ -97,6 +97,11 @@ export function opsRoutes({ auth, conversations, repository, events, chat, costs
     res.json({ token: await chat.createLink(req.params.id) });
   });
 
+  router.post("/conversations/:id/call", async (req, res) => {
+    await conversations.requestVoiceCall(req.params.id);
+    res.json({ ok: true });
+  });
+
   router.get("/brands", async (_req, res) => {
     res.json({ data: await Promise.all(BRANDS.map((brand) => brands.get(brand))) });
   });

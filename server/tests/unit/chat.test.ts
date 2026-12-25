@@ -10,7 +10,7 @@ async function setup() {
   const { service, repository } = buildAgent(new FakeTms(fakeNdr("CUSTOMER_NOT_REACHABLE")));
   let now = TEST_NOW;
   const chat = new ChatService(repository, events, service, "key", () => now);
-  return { chat, repository, later: (ms: number) => (now += ms) };
+  return { chat, service, repository, later: (ms: number) => (now += ms) };
 }
 
 describe("ChatService", () => {
@@ -21,6 +21,30 @@ describe("ChatService", () => {
     expect(view.messages.at(-1)?.from).toBe("agent");
     expect(JSON.stringify(view)).not.toMatch(/Rao|9000012345|Old Road/);
     expect(JSON.stringify(await repository.list())).not.toContain(token);
+  });
+
+  it("offers one voice call after no reply, and uses the same confirmation rules", async () => {
+    const { chat, service, repository } = await setup();
+    const token = await chat.startDemo();
+    const { id } = (await repository.list())[0]!;
+    await service.followUp(id);
+    expect((await chat.view(token)).call).toBe("none");
+    await service.followUp(id);
+    expect((await chat.view(token)).call).toBe("ringing");
+    await chat.call(token, "start");
+    await chat.send(token, "tomorrow evening", "voice");
+    const view = await chat.send(token, "yes", "voice");
+    expect(view.status).toBe("resolved");
+    expect(view.messages.at(-1)).toMatchObject({ from: "agent", channel: "voice" });
+    await chat.call(token, "end");
+    await expect(service.requestVoiceCall(id)).rejects.toThrow();
+  });
+
+  it("never calls after STOP", async () => {
+    const { chat, service, repository } = await setup();
+    const token = await chat.startDemo();
+    await chat.send(token, "STOP");
+    await expect(service.requestVoiceCall((await repository.list())[0]!.id)).rejects.toThrow("not open");
   });
 
   it("revokes the old link and expires links after 7 days", async () => {

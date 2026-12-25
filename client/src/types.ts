@@ -18,7 +18,7 @@ export interface Summary {
 }
 
 export interface Detail extends Summary {
-  messages: { from: "agent" | "customer" | "operator"; text: string; at: string }[];
+  messages: { from: "agent" | "customer" | "operator"; text: string; at: string; channel?: "voice" }[];
   timeline: { at: string; event: string; detail?: string }[];
 }
 

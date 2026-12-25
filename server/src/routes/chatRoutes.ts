@@ -13,7 +13,7 @@ const demoBody = z.object({
     .enum(["CUSTOMER_NOT_REACHABLE", "ADDRESS_ISSUE", "FUTURE_DELIVERY_REQUESTED", "CUSTOMER_REFUSED", "COD_NOT_READY"])
     .optional(),
 });
-const messageBody = z.object({ text: z.string().trim().min(1).max(1000) });
+const messageBody = z.object({ text: z.string().trim().min(1).max(1000), channel: z.literal("voice").optional() });
 
 export function chatRoutes(chat: ChatService): Router {
   const router = Router();
@@ -25,7 +25,13 @@ export function chatRoutes(chat: ChatService): Router {
     res.json(await chat.view(req.params.token));
   });
   router.post("/chat/:token/messages", async (req, res) => {
-    res.json(await chat.send(req.params.token, messageBody.parse(req.body).text));
+    const { text, channel } = messageBody.parse(req.body);
+    res.json(await chat.send(req.params.token, text, channel));
+  });
+
+  router.post("/chat/:token/call/:action", async (req, res) => {
+    const action = z.enum(["start", "end"]).parse(req.params.action);
+    res.json(await chat.call(req.params.token, action));
   });
 
   return router;

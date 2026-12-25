@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useParams } from "react-router-dom";
 import { publicApi } from "../api";
 import BackButton from "../components/BackButton";
+import VoiceCall from "../components/VoiceCall";
 import { label } from "../components/ui";
 import { useLive } from "../hooks";
 
@@ -20,7 +21,8 @@ interface ChatView {
   language: "en" | "hinglish" | "hi" | "ta";
   status: string;
   withHuman: boolean;
-  messages: { from: "agent" | "customer" | "operator"; text: string; at: string }[];
+  call: "none" | "ringing" | "active";
+  messages: { from: "agent" | "customer" | "operator"; text: string; at: string; channel?: "voice" }[];
 }
 
 /** One-tap answers; the agent understands each of them. */
@@ -53,12 +55,22 @@ export default function CustomerChat() {
     end.current?.scrollIntoView({ behavior: "smooth" });
   }, [data?.messages.length, sending]);
 
-  async function send(text: string) {
+  async function call(action: "start" | "end") {
+    try {
+      await publicApi(`/chat/${token}/call/${action}`, {});
+      setSendError("");
+    } catch (failure) {
+      setSendError((failure as Error).message);
+    }
+    await refresh();
+  }
+
+  async function send(text: string, channel?: "voice") {
     if (!text.trim() || sending) return;
     setSending(text);
     setDraft("");
     try {
-      await publicApi(`/chat/${token}/messages`, { text });
+      await publicApi(`/chat/${token}/messages`, { text, channel });
       setSendError("");
     } catch (failure) {
       setSendError((failure as Error).message);
@@ -90,12 +102,24 @@ export default function CustomerChat() {
         Order {data.awb} · {label(data.reasonCode)} · <strong>{STATUS_TEXT[data.status] ?? data.status}</strong>
       </p>
 
+      {data.call !== "none" && (
+        <VoiceCall
+          state={data.call}
+          brand={data.brand}
+          language={data.language}
+          prompt={data.messages.filter((message) => message.from === "agent").at(-1)?.text ?? ""}
+          onAnswer={() => call("start")}
+          onHangUp={() => call("end")}
+          onSpeech={(text) => send(text, "voice")}
+        />
+      )}
+
       <ul aria-live="polite" className="flex-1 space-y-2 overflow-y-auto p-3">
         {data.messages.map((message, index) => (
           <li key={index} className={`w-fit max-w-[85%] rounded-lg px-3 py-2 text-sm shadow-sm ${message.from === "customer" ? "ml-auto bg-[#d9fdd3]" : "bg-white"}`}>
             {message.from === "operator" && <p className="text-xs font-semibold text-indigo-700">Delivery team</p>}
             <p className="whitespace-pre-wrap break-words">{message.text}</p>
-            <p className="mt-1 text-right text-[10px] text-slate-500">{new Date(message.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
+            <p className="mt-1 text-right text-[10px] text-slate-500">{message.channel === "voice" && "Voice · "}{new Date(message.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
           </li>
         ))}
         {sending && (

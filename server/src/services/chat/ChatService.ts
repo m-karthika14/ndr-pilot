@@ -18,6 +18,14 @@ const LINK_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 /** Public launcher limit, so it cannot be used to flood the sandbox. */
 const DEMOS_PER_HOUR = 40;
 
+/** "ringing" = offered and unanswered; never shown after STOP, takeover or resolution. */
+function callState(c: Conversation): "none" | "ringing" | "active" {
+  const open = (c.status === "awaiting_customer" || c.status === "handoff") && !c.humanTakeover;
+  if (!c.voice || c.voice.endedAt) return "none";
+  if (c.voice.startedAt) return c.status === "opted_out" || c.humanTakeover ? "none" : "active";
+  return open ? "ringing" : "none";
+}
+
 export class ChatService {
   private recentDemos: number[] = [];
 
@@ -55,13 +63,21 @@ export class ChatService {
       language: c.language,
       status: c.status,
       withHuman: c.humanTakeover,
+      call: callState(c),
       messages: c.messages,
     };
   }
 
   /** Delivers a customer message and returns the updated view. */
-  async send(token: string, text: string) {
-    await this.conversations.receive((await this.find(token)).id, text);
+  async send(token: string, text: string, channel?: "voice") {
+    await this.conversations.receive((await this.find(token)).id, text, channel);
+    return this.view(token);
+  }
+
+  /** Answers or hangs up the voice call offered on this chat. */
+  async call(token: string, action: "start" | "end") {
+    const { id } = await this.find(token);
+    await (action === "start" ? this.conversations.startVoiceCall(id) : this.conversations.endVoiceCall(id));
     return this.view(token);
   }
 
