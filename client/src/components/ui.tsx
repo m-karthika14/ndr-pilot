@@ -6,6 +6,7 @@
  */
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import BackButton from "./BackButton";
 
 /** "CUSTOMER_NOT_REACHABLE" becomes "Customer not reachable". */
 export const label = (value: string) => value.replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
@@ -38,6 +39,7 @@ export function Page({ title, subtitle, actions, error, children }: {
 }) {
   return (
     <div className="mx-auto max-w-7xl p-5 lg:p-8">
+      <BackButton fallback="/ops" className="-ml-2 mb-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900" />
       <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">{title}</h1>

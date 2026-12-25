@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useParams } from "react-router-dom";
 import { publicApi } from "../api";
+import BackButton from "../components/BackButton";
 import { label } from "../components/ui";
 import { useLive } from "../hooks";
 
@@ -78,6 +79,7 @@ export default function CustomerChat() {
   return (
     <div className="mx-auto flex h-dvh max-w-md flex-col bg-[#efeae2]">
       <header className="flex items-center gap-3 bg-emerald-800 p-3 text-white">
+        <BackButton iconOnly className="-mr-1 text-emerald-100 hover:bg-emerald-700" />
         <span aria-hidden className="grid size-10 place-items-center rounded-full bg-white font-bold text-emerald-800">{data.brand[0]}</span>
         <div>
           <h1 className="font-semibold">{data.brand} · Delivery support</h1>

@@ -6,6 +6,7 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, token } from "../api";
+import BackButton from "../components/BackButton";
 
 export default function Login() {
   const [password, setPassword] = useState("");
@@ -24,6 +25,7 @@ export default function Login() {
 
   return (
     <form onSubmit={submit} className="mx-auto mt-24 max-w-sm space-y-3 rounded-lg border border-slate-200 bg-white p-6">
+      <BackButton className="-ml-2 text-slate-500 hover:bg-slate-100" />
       <h1 className="text-lg font-semibold">NDR Pilot operations</h1>
       <label className="block text-sm">
         Password
