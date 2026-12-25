@@ -229,6 +229,28 @@ export class ConversationService {
     });
   }
 
+  /**
+   * Closes a chat the customer has abandoned: one handed over for silence, or one
+   * an operator holds and got no answer to. Nothing is written to the TMS,
+   * because silence is not a refusal. A later message reopens it.
+   */
+  closeIfAbandoned(id: string): Promise<void> {
+    return this.serially(id, async () => {
+      const conversation = await this.load(id);
+      const held = conversation.humanTakeover && conversation.status === "awaiting_customer";
+      // A handoff after a failed write or unclear replies still needs the team.
+      const last = conversation.timeline.filter((e) => e.event === "handoff" || e.event === "customer_message").at(-1);
+      const silent = conversation.status === "handoff" && last?.detail === "no reply after reminder";
+      if (!held && !silent) return;
+      conversation.status = "closed";
+      conversation.humanTakeover = false;
+      conversation.updatedAt = this.timestamp();
+      if (conversation.voice) conversation.voice.endedAt ??= conversation.updatedAt;
+      this.log(conversation, "closed_no_response");
+      await this.persist(conversation);
+    });
+  }
+
   /** Copies the result of one agent run onto the conversation record. */
   private async record(conversation: Conversation, result: AgentState, channel?: "voice"): Promise<void> {
     conversation.language = result.language;

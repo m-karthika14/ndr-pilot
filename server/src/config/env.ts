@@ -23,6 +23,7 @@ const envSchema = z.object({
   HOSTING_INR_PER_MONTH: z.coerce.number().min(0).default(600),
   AUTO_OUTREACH_LIMIT: z.coerce.number().int().min(0).default(25),
   REMINDER_AFTER_SECONDS: z.coerce.number().int().positive().default(1800),
+  NO_RESPONSE_AFTER_SECONDS: z.coerce.number().int().positive().default(86400),
   NDR_POLL_INTERVAL_SECONDS: z.coerce.number().int().min(0).default(300),
 });
 

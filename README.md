@@ -14,6 +14,7 @@ AI-assisted recovery of failed deliveries (Dellivery NDR rescue).
 | Conversation agent in English, Hinglish, Hindi, Tamil | Built, run against the sandbox |
 | Evaluation hooks (`/api/eval/...`) | Built, run locally |
 | Reminder, STOP, PII masking, timeline | Built, tested |
+| No reply for 24 hours | Chat closed as "no response"; the parcel is not marked for return |
 | MongoDB storage and LangGraph checkpoints | Built, run against Atlas |
 | Eval harness | 300/300 with rules only; the rules were tuned on these samples |
 | Automatic outreach for new failed deliveries | Built, tested |

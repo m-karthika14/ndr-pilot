@@ -1,8 +1,9 @@
 /** @file End-to-end tests of the agent: real service and graph, fake TMS. */
 import { describe, expect, it } from "vitest";
+import { ReminderService } from "../../src/services/conversation/ReminderService.js";
 import { isOptOut, understandByRules } from "../../src/services/understanding/rules.js";
 import { maskPii } from "../../src/services/safety/pii.js";
-import { buildAgent, FakeTms, fakeNdr } from "../helpers/agentHarness.js";
+import { buildAgent, TEST_NOW, FakeTms, fakeNdr } from "../helpers/agentHarness.js";
 
 async function chat(tms: FakeTms, turns: string[]) {
   const agent = buildAgent(tms);
@@ -87,6 +88,28 @@ describe("conversation agent", () => {
     "reads the weekday in %s",
     (text) => expect(understandByRules(text)).toMatchObject({ intent: "reschedule", weekday: 1 }),
   );
+
+  it("closes an abandoned chat without returning the parcel, and reopens on a reply", async () => {
+    const tms = new FakeTms(fakeNdr("CUSTOMER_REFUSED"));
+    const { service, repository } = buildAgent(tms);
+    const { id } = await service.start("AWB1", "key");
+    const later = new ReminderService(repository, service, 1000, () => TEST_NOW + 100_000_000);
+    await later.sweep(); // reminder
+    await later.sweep(); // handoff
+    await later.sweep(); // close
+    expect((await repository.get(id))!.status).toBe("closed");
+    expect(tms.writes).toHaveLength(0);
+    await service.receive(id, "deliver tomorrow evening");
+    expect((await repository.get(id))!.status).toBe("awaiting_customer");
+  });
+
+  it("keeps a handoff open when the customer replied and the team must act", async () => {
+    const { service, repository } = buildAgent(new FakeTms(fakeNdr("CUSTOMER_REFUSED")));
+    const { id } = await service.start("AWB1", "key");
+    for (let i = 0; i < 3; i++) await service.receive(id, "hmm qwerty");
+    await service.closeIfAbandoned(id);
+    expect((await repository.get(id))!.status).toBe("handoff");
+  });
 
   it("follows the brand's tone, languages and allowed actions", async () => {
     const tms = new FakeTms(fakeNdr("COD_NOT_READY", "ta"));

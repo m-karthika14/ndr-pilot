@@ -46,7 +46,7 @@ flowchart LR
 |---|---|
 | `agents/ndrGraph/graph.ts` | The workflow and its state |
 | `services/conversation/ConversationService.ts` | Start, receive, timeline, STOP list, per-conversation lock |
-| `services/conversation/ReminderService.ts` | One reminder, then hand-over |
+| `services/conversation/ReminderService.ts` | One reminder, then hand-over, then close after 24 hours of silence |
 | `services/conversation/templates.ts` | All customer-facing text in four languages |
 | `services/recovery/engine.ts` | Business rules; no I/O |
 | `services/understanding/*` | Rules, address parser, language detection, Groq |

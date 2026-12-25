@@ -36,7 +36,7 @@ Start with two or three brands and watch daily:
 - **Time from NDR to first message**, against the 30-minute target.
 
 ## Scope
-Automatic contact for new NDRs (capped in the demo); five failure reasons in English, Hinglish, Hindi and Tamil; outcomes of new slot, corrected address with pincode check, prepaid switch, return and opt-out; confirmation before every change (STOP acts at once); one reminder then hand-over, with one optional in-browser voice call; per-brand tone, actions and languages; a console with conversations, takeover, timeline and metrics.
+Automatic contact for new NDRs (capped in the demo); five failure reasons in English, Hinglish, Hindi and Tamil; outcomes of new slot, corrected address with pincode check, prepaid switch, return and opt-out; confirmation before every change (STOP acts at once); one reminder then hand-over (closed after 24 silent hours, never auto-returned), with one optional in-browser voice call; per-brand tone, actions and languages; a console with conversations, takeover, timeline and metrics.
 
 **Not in scope:** real WhatsApp delivery (needs a verified business account and approved templates); discounts, refunds or free delivery (brands forbid them); collecting payment (the TMS sends the link); delivery confirmation (not in the sandbox); real telephone calls (need a telephony provider and consent); individual operator accounts (needed next; the console uses one demo login).
 

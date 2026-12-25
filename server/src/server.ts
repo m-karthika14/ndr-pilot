@@ -78,7 +78,13 @@ const conversations = new ConversationService({
   brands,
 });
 const chat = new ChatService(conversationRepository, ndrRepository, conversations, config.TMS_API_KEY);
-new ReminderService(conversationRepository, conversations, config.REMINDER_AFTER_SECONDS * 1000).start();
+new ReminderService(
+  conversationRepository,
+  conversations,
+  config.REMINDER_AFTER_SECONDS * 1000,
+  Date.now,
+  config.NO_RESPONSE_AFTER_SECONDS * 1000,
+).start();
 
 const app = createApp({
   ops: { auth, conversations, repository: conversationRepository, events: ndrRepository, chat,

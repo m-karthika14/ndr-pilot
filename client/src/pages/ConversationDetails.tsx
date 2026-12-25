@@ -22,7 +22,7 @@ const VOICE = {
   waiting: "Waiting for the customer",
   active: "In progress",
   ended: "Ended",
-  declined: "Declined",
+  declined: "Not answered",
 };
 
 const SECONDARY = "rounded-lg border border-slate-300 px-4 py-1.5 font-medium disabled:opacity-40";
