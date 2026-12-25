@@ -44,9 +44,22 @@ function findDayOffset(text: string): number | undefined {
   return inDays ? Number(inDays) : undefined;
 }
 
+/**
+ * Day names from Sunday. Speech recognition often writes an English day in the
+ * script of the call ("मंडे", "மண்டே"), so those spellings are listed too.
+ */
+const WEEKDAYS = [
+  ["sunday", "ravivaa?r", "रविवार", "इतवार", "संडे", "ஞாயிறு", "ஞாயிற்று", "சண்டே"],
+  ["monday", "somvaa?r", "सोमवार", "मंडे", "திங்கள்", "திங்கட்", "மண்டே"],
+  ["tuesday", "mangalvaa?r", "मंगलवार", "ट्यूसडे", "ट्यूज़डे", "செவ்வாய்", "டியூஸ்டே"],
+  ["wednesday", "budhvaa?r", "बुधवार", "वेडनेसडे", "புதன்", "வெட்னஸ்டே"],
+  ["thursday", "guruvaa?r", "गुरुवार", "बृहस्पतिवार", "थर्सडे", "வியாழ", "தர்ஸ்டே"],
+  ["friday", "shukravaa?r", "शुक्रवार", "फ्राइडे", "வெள்ளி", "ஃப்ரைடே", "பிரைடே"],
+  ["saturday", "shanivaa?r", "शनिवार", "सैटरडे", "சனிக்கிழமை", "சாட்டர்டே"],
+].map((names) => new RegExp(names.join("|"), "i"));
+
 function findWeekday(text: string): number | undefined {
-  const days = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-  const index = days.findIndex((day) => text.toLowerCase().includes(day));
+  const index = WEEKDAYS.findIndex((day) => day.test(text));
   return index === -1 ? undefined : index;
 }
 

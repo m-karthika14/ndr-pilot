@@ -83,6 +83,11 @@ describe("conversation agent", () => {
     expect((await service.start("AWB1", "key")).messages[0]).toMatch(opening);
   });
 
+  it.each(["monday चाहिए", "Monday chahiye", "मंडे चाहिए", "सोमवार को", "somvar ko", "திங்கள் வேண்டும்", "மண்டே வேணும்"])(
+    "reads the weekday in %s",
+    (text) => expect(understandByRules(text)).toMatchObject({ intent: "reschedule", weekday: 1 }),
+  );
+
   it("follows the brand's tone, languages and allowed actions", async () => {
     const tms = new FakeTms(fakeNdr("COD_NOT_READY", "ta"));
     const { service, brands } = buildAgent(tms);
