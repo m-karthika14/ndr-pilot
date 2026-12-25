@@ -1,0 +1,53 @@
+/**
+ * @file Conversation records and their storage contract. Each record holds its
+ * messages and timeline. Also keeps the STOP suppression list.
+ *
+ * Connected to: used by `ConversationService` and `ReminderService`;
+ * implemented by `InMemoryConversationRepository` and `MongoConversationRepository`.
+ */
+import type { ConversationStatus } from "../services/recovery/engine.js";
+import type { ReasonCode } from "../services/tms/types.js";
+import type { Language } from "../services/understanding/types.js";
+
+export interface Message {
+  from: "agent" | "customer" | "operator";
+  text: string;
+  at: string;
+}
+
+export interface TimelineEvent {
+  at: string;
+  event: string;
+  detail?: string;
+}
+
+export interface Conversation {
+  id: string;
+  awb: string;
+  brand: string;
+  reasonCode: ReasonCode;
+  city: string;
+  customerName: string;
+  phoneHash: string;
+  /** TMS API key, encrypted with `SecretBox`. */
+  sealedTmsKey: string;
+  language: Language;
+  status: ConversationStatus;
+  humanTakeover: boolean;
+  outcome?: string;
+  reminderSentAt?: string;
+  createdAt: string;
+  updatedAt: string;
+  resolvedAt?: string;
+  messages: Message[];
+  timeline: TimelineEvent[];
+}
+
+export interface ConversationRepository {
+  save(conversation: Conversation): Promise<void>;
+  get(id: string): Promise<Conversation | undefined>;
+  list(): Promise<Conversation[]>;
+  /** Records that this phone (hashed, per tenant) must not be messaged again. */
+  suppress(key: string): Promise<void>;
+  isSuppressed(key: string): Promise<boolean>;
+}

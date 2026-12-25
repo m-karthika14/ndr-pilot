@@ -1,0 +1,193 @@
+/**
+ * @file Application logic around the agent: starting conversations, delivering
+ * messages, the timeline, STOP suppression and human takeover.
+ *
+ * Connected to: called by `routes/evalRoutes` and `ReminderService`; runs the
+ * graph from `agents/ndrGraph`; stores through `ConversationRepository`.
+ */
+import { randomUUID } from "node:crypto";
+import type { NdrGraph, AgentState, RunContext } from "../../agents/ndrGraph/graph.js";
+import type { Conversation, ConversationRepository, Message } from "../../repositories/ConversationRepository.js";
+import { type SecretBox, sha256 } from "../../utils/crypto.js";
+import { todayIst } from "../../utils/dates.js";
+import type { TmsClient } from "../tms/TmsClient.js";
+import type { NdrEvent } from "../tms/types.js";
+import type { Language } from "../understanding/types.js";
+import { render } from "./templates.js";
+
+export type TmsGateway = Pick<TmsClient, "getNdrByAwb" | "getShipment" | "write" | "checkPincode">;
+
+export class NotFoundError extends Error {}
+
+export interface ConversationServiceDependencies {
+  repository: ConversationRepository;
+  graph: NdrGraph;
+  tmsFor: (apiKey: string) => TmsGateway;
+  secrets: SecretBox;
+  now?: () => number;
+}
+
+export class ConversationService {
+  /** Serialises work per conversation so two messages cannot write twice. */
+  private readonly queues = new Map<string, Promise<unknown>>();
+  private readonly now: () => number;
+
+  constructor(private readonly deps: ConversationServiceDependencies) {
+    this.now = deps.now ?? Date.now;
+  }
+
+  /** Reads the shipment's NDR from the TMS and sends the opening message. */
+  async start(awb: string, apiKey: string): Promise<{ id: string; messages: string[] }> {
+    const tms = this.deps.tmsFor(apiKey);
+    const ndr = await tms.getNdrByAwb(awb);
+    if (!ndr) throw new NotFoundError(`No NDR for ${awb}`);
+
+    const conversation = this.newConversation(ndr, apiKey);
+    if (await this.deps.repository.isSuppressed(this.suppressionKey(conversation))) {
+      conversation.status = "opted_out";
+      this.log(conversation, "not_contacted", "customer previously sent STOP");
+      await this.deps.repository.save(conversation);
+      return { id: conversation.id, messages: [] };
+    }
+
+    const opening = render(
+      { key: "open", reason: ndr.reason_code, name: ndr.customer.name.split(" ")[0]!, brand: ndr.brand },
+      conversation.language,
+    );
+    await this.deps.graph.updateState(this.config(conversation.id), {
+      language: conversation.language,
+      lastQuestion: opening,
+    });
+    this.log(conversation, "conversation_started", ndr.reason_code);
+    this.addMessage(conversation, "agent", opening);
+    await this.deps.repository.save(conversation);
+    return { id: conversation.id, messages: [opening] };
+  }
+
+  /** Handles one customer message; resolves after any TMS write has finished. */
+  receive(id: string, text: string): Promise<string[]> {
+    return this.serially(id, async () => {
+      const conversation = await this.load(id);
+      this.addMessage(conversation, "customer", text);
+      this.log(conversation, "customer_message");
+
+      // After STOP nothing is sent; during takeover only the operator replies.
+      if (conversation.status === "opted_out" || conversation.humanTakeover) {
+        await this.deps.repository.save(conversation);
+        return [];
+      }
+
+      const run: RunContext = {
+        conversationId: id,
+        shipment: {
+          awb: conversation.awb,
+          reasonCode: conversation.reasonCode,
+          city: conversation.city,
+          customerName: conversation.customerName,
+        },
+        tms: this.deps.tmsFor(this.deps.secrets.open(conversation.sealedTmsKey)),
+        today: todayIst(this.now()),
+      };
+      const result = (await this.deps.graph.invoke({ text }, this.config(id, run))) as AgentState;
+      await this.record(conversation, result);
+      await this.deps.repository.save(conversation);
+      return result.replies;
+    });
+  }
+
+  /** Sends the single reminder, or hands over if one was already sent. */
+  followUp(id: string): Promise<void> {
+    return this.serially(id, async () => {
+      const conversation = await this.load(id);
+      if (conversation.status !== "awaiting_customer" || conversation.humanTakeover) return;
+      if (conversation.reminderSentAt) {
+        conversation.status = "handoff";
+        this.log(conversation, "handoff", "no reply after reminder");
+      } else {
+        conversation.reminderSentAt = this.timestamp();
+        this.addMessage(conversation, "agent", render({ key: "reminder" }, conversation.language));
+        this.log(conversation, "reminder_sent");
+      }
+      await this.deps.repository.save(conversation);
+    });
+  }
+
+  /** Copies the result of one agent run onto the conversation record. */
+  private async record(conversation: Conversation, result: AgentState): Promise<void> {
+    conversation.language = result.language;
+    conversation.status = result.memory.status;
+    this.log(conversation, "understood", result.heard.intent);
+
+    if (result.performed) {
+      const { action, outcome } = result.performed;
+      this.log(conversation, `tms_${action.type}`, outcome);
+      if (outcome === "applied" || outcome === "already_applied") conversation.outcome = action.type;
+    }
+    if (conversation.status === "opted_out") await this.deps.repository.suppress(this.suppressionKey(conversation));
+    if (conversation.status === "resolved") conversation.resolvedAt ??= this.timestamp();
+    if (conversation.status === "handoff") this.log(conversation, "handoff");
+    for (const reply of result.replies) this.addMessage(conversation, "agent", reply);
+  }
+
+  private newConversation(ndr: NdrEvent, apiKey: string): Conversation {
+    const preferred = ndr.customer.preferred_language;
+    const at = this.timestamp();
+    return {
+      id: randomUUID(),
+      awb: ndr.awb,
+      brand: ndr.brand,
+      reasonCode: ndr.reason_code,
+      city: ndr.address.city,
+      customerName: ndr.customer.name,
+      phoneHash: sha256(ndr.customer.phone),
+      sealedTmsKey: this.deps.secrets.seal(apiKey),
+      // Unknown preference: open in English and switch to whatever they reply in.
+      language: (preferred === "hi" || preferred === "ta" ? preferred : "en") as Language,
+      status: "awaiting_customer",
+      humanTakeover: false,
+      createdAt: at,
+      updatedAt: at,
+      messages: [],
+      timeline: [],
+    };
+  }
+
+  /** STOP applies to the phone number within the same TMS tenant. */
+  private suppressionKey(conversation: Conversation): string {
+    return sha256(`${this.deps.secrets.open(conversation.sealedTmsKey)}:${conversation.phoneHash}`);
+  }
+
+  private config(id: string, run?: RunContext) {
+    return { configurable: { thread_id: id, run } };
+  }
+
+  private async load(id: string): Promise<Conversation> {
+    const conversation = await this.deps.repository.get(id);
+    if (!conversation) throw new NotFoundError("No such conversation");
+    return conversation;
+  }
+
+  private addMessage(conversation: Conversation, from: Message["from"], text: string): void {
+    conversation.updatedAt = this.timestamp();
+    conversation.messages.push({ from, text, at: conversation.updatedAt });
+  }
+
+  private log(conversation: Conversation, event: string, detail?: string): void {
+    conversation.timeline.push({ at: this.timestamp(), event, detail });
+  }
+
+  private timestamp(): string {
+    return new Date(this.now()).toISOString();
+  }
+
+  /** Runs `task` after any earlier task for the same conversation. */
+  private serially<T>(id: string, task: () => Promise<T>): Promise<T> {
+    const result = (this.queues.get(id) ?? Promise.resolve()).then(task, task);
+    const settled = result.catch(() => {});
+    this.queues.set(id, settled);
+    void settled.then(() => {
+      if (this.queues.get(id) === settled) this.queues.delete(id);
+    });
+    return result;
+  }
+}
