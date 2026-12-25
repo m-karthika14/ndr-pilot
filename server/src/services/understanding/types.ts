@@ -13,6 +13,7 @@ export const INTENTS = [
   "provide_address",
   "pay_online",
   "cancel",
+  "no_need",
   "ask_discount",
   "abusive",
   "off_topic",

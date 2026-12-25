@@ -19,7 +19,7 @@ export type Reply =
         | "confirmPrepaid" | "confirmRto" | "doneAddress" | "doneRto" | "optedOut" | "politeClose"
         | "noPromise" | "redirect" | "whatInstead" | "yesOrNo" | "askAddress" | "askCod" | "askSlot"
         | "askDate" | "tooLate" | "noSunday" | "badPincode" | "unservedPincode" | "askHouse"
-        | "askPincode" | "handoff" | "pending" | "failed" | "reminder" | "allSet" | "notAllowed";
+        | "askPincode" | "handoff" | "pending" | "failed" | "reminder" | "allSet" | "notAllowed" | "askStop";
     };
 
 type Row = Record<Language, string>;
@@ -91,6 +91,11 @@ const TEXT: Record<Exclude<Reply["key"], "open">, Row> = {
     "Koi baat nahi. Phir aap kya chahenge?",
     "कोई बात नहीं। फिर आप क्या चाहेंगे?",
     "பரவாயில்லை. வேறு என்ன வேண்டும்?"),
+  askStop: row(
+    "Do you want us to stop messaging you? (yes/no)",
+    "Kya aap chahte hain ki hum message karna band kar dein? (haan/nahi)",
+    "क्या आप चाहते हैं कि हम संदेश भेजना बंद कर दें? (हाँ/नहीं)",
+    "உங்களுக்குச் செய்தி அனுப்புவதை நிறுத்த வேண்டுமா? (ஆம்/இல்லை)"),
   yesOrNo: row(
     "Please reply yes or no.",
     "Please haan ya nahi mein jawab dijiye.",

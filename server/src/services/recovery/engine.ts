@@ -24,6 +24,8 @@ export interface Memory {
   slot?: Slot;
   address: AddressParts;
   unclearCount: number;
+  /** We asked whether to stop messaging and are waiting for yes or no. */
+  askingStop?: boolean;
 }
 
 export const initialMemory = (): Memory => ({ status: "awaiting_customer", address: {}, unclearCount: 0 });
@@ -60,14 +62,24 @@ export function decide(previous: Memory, heard: Understanding, context: Decision
 
   // Once an action is done, a stray "yes", "no" or "thanks" must not reopen the
   // questions. A new day, slot or address is still handled below.
-  const chatter = heard.intent === "confirm" || heard.intent === "deny" || heard.intent === "unclear";
+  const chatter = ["confirm", "deny", "unclear", "no_need"].includes(heard.intent);
+
+  // The answer to "shall we stop messaging you?". Anything but yes or no moves on.
+  if (memory.askingStop) {
+    memory.askingStop = false;
+    if (heard.intent === "confirm") return optOut(memory);
+    if (heard.intent === "deny") return say(askNext(memory, context));
+  }
   if (memory.status === "resolved" && !memory.proposal && chatter) return say({ key: "allSet" });
 
   switch (heard.intent) {
     case "opt_out":
-      memory.status = "opted_out";
+      return optOut(memory);
+    case "no_need":
+      // It could mean the parcel or our messages, so ask before acting.
       memory.proposal = undefined;
-      return { memory, replies: [{ key: "optedOut" }], execute: { type: "opt_out" } };
+      memory.askingStop = true;
+      return say({ key: "askStop" });
     case "abusive":
       memory.status = "closed";
       memory.proposal = undefined;
@@ -109,6 +121,13 @@ export function decide(previous: Memory, heard: Understanding, context: Decision
       }
       return say(memory.proposal ? { key: "yesOrNo" } : askNext(memory, context));
   }
+}
+
+/** Stops all messages and records the opt-out in the TMS. */
+function optOut(memory: Memory): Decision {
+  memory.status = "opted_out";
+  memory.proposal = undefined;
+  return { memory, replies: [{ key: "optedOut" }], execute: { type: "opt_out" } };
 }
 
 /** The question that moves this kind of failure forward. */

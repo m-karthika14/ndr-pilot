@@ -9,13 +9,30 @@ import { findPincode, parseAddress } from "./addressParser.js";
 import type { Intent, Understanding } from "./types.js";
 import type { Slot } from "../tms/types.js";
 
+/** The whole reply, without punctuation at the end. */
+const wholeMessage = (text: string): string => text.trim().replace(/[.!।\s]+$/g, "").toLowerCase();
+
+/** "There is no need", with nothing to say what is not needed. */
+const NO_NEED =
+  /^(no,?\s+)?(no need|not needed|not required|(zaroorat|zarurat|jarurat) (nahi|nahin)( hai)?|(ज़रूरत|जरूरत) नहीं( है)?|தேவை(யில்லை| இல்லை)|வேண்டியதில்லை)([,\s]+(thanks|thank you|ji))?$/;
+
+/**
+ * A request to stop that comes with abuse ("you idiot, stop"). "Stop wasting my
+ * time" and "stop this nonsense" are complaints, not requests to opt out.
+ */
+function demandsStop(text: string): boolean {
+  const lower = text.toLowerCase();
+  if (/\bstop\b(?!\s+(wasting|this|the|it|your)\b)/.test(lower)) return true;
+  return /(message|msg|sms|call)\w*\s+(band|mat)\b|(मैसेज|संदेश|कॉल).{0,12}(बंद|मत)|(செய்தி|மெசேஜ்|அழைப்ப).{0,20}(நிறுத்த|வேண்டாம்)/.test(lower);
+}
+
 /** Latin words need word boundaries; Devanagari and Tamil are matched as substrings. */
 const has = (text: string, latin: RegExp, native: string[] = []): boolean =>
   latin.test(text) || native.some((word) => text.includes(word));
 
 /** True only for an explicit request to stop messages, not "stop wasting my time". */
 export function isOptOut(text: string): boolean {
-  const whole = text.trim().replace(/[.!।\s]+$/g, "").toLowerCase();
+  const whole = wholeMessage(text);
   return (
     /^(please\s+)?(stop|unsubscribe|opt[\s-]?out|स्टॉप|நிறுத்து)(\s+please)?$/.test(whole) ||
     /\b(stop (messaging|texting|contacting)( me)?|do not (message|contact) me|message mat (karo|bhejo|karna)|bhejna band (karo|kar do))\b/.test(whole) ||
@@ -68,7 +85,10 @@ export function understandByRules(text: string): Understanding {
   const just = (intent: Intent): Understanding => ({ intent });
   if (isOptOut(text)) return just("opt_out");
   if (has(text, /\b(idiot|useless|stupid|nonsense|bakwas|pagal|bewakoof|shut up|harass\w*|wasting my time|baar baar (message|call)|bekaa?r|dimaa?g mat|pareshaan mat|worst company|go to hell)\b/i,
-      ["बेवकूफ", "पागल", "बकवास", "बेकार", "परेशान मत", "பயனற்ற", "தொல்லை", "முட்டாள்"])) return just("abusive");
+      ["बेवकूफ", "पागल", "बकवास", "बेकार", "परेशान मत", "பயனற்ற", "தொல்லை", "முட்டாள்"])) {
+    return just(demandsStop(text) ? "opt_out" : "abusive");
+  }
+  if (NO_NEED.test(wholeMessage(text))) return just("no_need");
   if (has(text, /\b(discount|refund|cashback|compensation|free delivery|\d+\s*% off)\b/i, ["छूट", "रिफंड", "தள்ளுபடி", "பணத்தைத் திருப்ப"]))
     return just("ask_discount");
 

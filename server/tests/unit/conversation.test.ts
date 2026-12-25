@@ -111,6 +111,33 @@ describe("conversation agent", () => {
     expect((await repository.get(id))!.status).toBe("handoff");
   });
 
+  it.each(["no need", "Not needed, thanks", "zarurat nahi", "जरूरत नहीं", "தேவையில்லை"])(
+    "checks before stopping when the customer says %s",
+    async (text) => {
+      const tms = new FakeTms(fakeNdr("CUSTOMER_REFUSED"));
+      const { service, id, replies } = await chat(tms, [text]);
+      expect(replies[1]![0]).toMatch(/stop|band|बंद|நிறுத்த/);
+      expect(tms.writes).toHaveLength(0);
+      await service.receive(id, "yes");
+      expect(tms.writes.map((w) => w.operation)).toEqual(["opt-out"]);
+    },
+  );
+
+  it("carries on when the customer does not want messages stopped", async () => {
+    const tms = new FakeTms(fakeNdr("CUSTOMER_REFUSED"));
+    const { service, id } = await chat(tms, ["no need", "no"]);
+    expect((await service.receive(id, "tomorrow evening"))[0]).toMatch(/confirm/i);
+    expect(tms.writes).toHaveLength(0);
+  });
+
+  it.each([
+    ["you idiot stop", "opt_out"],
+    ["useless people, message mat karo", "opt_out"],
+    ["You people are useless idiots, stop wasting my time", "abusive"],
+    ["bakwas band karo", "abusive"],
+    ["no need to call, deliver tomorrow", "reschedule"],
+  ])("reads %s as %s", (text, intent) => expect(understandByRules(text).intent).toBe(intent));
+
   it("follows the brand's tone, languages and allowed actions", async () => {
     const tms = new FakeTms(fakeNdr("COD_NOT_READY", "ta"));
     const { service, brands } = buildAgent(tms);
