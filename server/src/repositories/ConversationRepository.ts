@@ -15,6 +15,8 @@ export interface Message {
   at: string;
   /** Set for messages spoken or heard on a voice call. */
   channel?: "voice";
+  /** For the console: the English reply, or what a customer message was understood to mean. */
+  english?: string;
 }
 
 export interface TimelineEvent {

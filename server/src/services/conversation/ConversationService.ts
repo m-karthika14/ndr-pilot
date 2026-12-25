@@ -14,8 +14,10 @@ import { pickLanguage } from "../brand/BrandConfig.js";
 import { todayIst } from "../../utils/dates.js";
 import type { TmsClient } from "../tms/TmsClient.js";
 import type { NdrEvent } from "../tms/types.js";
+import { describe } from "../understanding/describe.js";
+import { understandByRules } from "../understanding/rules.js";
 import type { Language } from "../understanding/types.js";
-import { render } from "./templates.js";
+import { render, type Reply } from "./templates.js";
 
 export type TmsGateway = Pick<TmsClient, "getNdrByAwb" | "getShipment" | "write" | "checkPincode">;
 
@@ -69,21 +71,19 @@ export class ConversationService {
 
     const brand = await this.brands.get(ndr.brand);
     conversation.language = pickLanguage(brand, conversation.language);
-    const opening = render(
-      {
-        key: "open", reason: ndr.reason_code, name: ndr.customer.name.split(" ")[0]!, brand: ndr.brand,
-        tone: brand.tone,
-        canPrepay: brand.allowedActions.includes("prepaid"),
-        canFixAddress: brand.allowedActions.includes("address"),
-      },
-      conversation.language,
-    );
+    const reply: Reply = {
+      key: "open", reason: ndr.reason_code, name: ndr.customer.name.split(" ")[0]!, brand: ndr.brand,
+      tone: brand.tone,
+      canPrepay: brand.allowedActions.includes("prepaid"),
+      canFixAddress: brand.allowedActions.includes("address"),
+    };
+    const opening = render(reply, conversation.language);
     await this.deps.graph.updateState(this.config(conversation.id), {
       language: conversation.language,
       lastQuestion: opening,
     });
     this.log(conversation, "conversation_started", ndr.reason_code);
-    this.addMessage(conversation, "agent", opening);
+    this.addMessage(conversation, "agent", opening, undefined, render(reply, "en"));
     await this.persist(conversation);
     return { id: conversation.id, messages: [opening] };
   }
@@ -99,6 +99,8 @@ export class ConversationService {
 
       // After STOP nothing is sent; during takeover only the operator replies.
       if (conversation.status === "opted_out" || conversation.humanTakeover) {
+        // The operator still gets the English note; the rules need no model call.
+        conversation.messages.at(-1)!.english = describe(understandByRules(text));
         await this.persist(conversation);
         return [];
       }
@@ -219,7 +221,8 @@ export class ConversationService {
         if ((await this.brands.get(conversation.brand)).voiceEnabled) this.queueVoice(conversation);
       } else {
         conversation.reminderSentAt = this.timestamp();
-        this.addMessage(conversation, "agent", render({ key: "reminder" }, conversation.language));
+        const reminder: Reply = { key: "reminder" };
+        this.addMessage(conversation, "agent", render(reminder, conversation.language), undefined, render(reminder, "en"));
         this.log(conversation, "reminder_sent");
       }
       await this.persist(conversation);
@@ -230,6 +233,8 @@ export class ConversationService {
   private async record(conversation: Conversation, result: AgentState, channel?: "voice"): Promise<void> {
     conversation.language = result.language;
     conversation.status = result.memory.status;
+    // The message being answered is the last one until the replies are added.
+    conversation.messages.at(-1)!.english = describe(result.heard);
     this.log(conversation, "understood", result.heard.intent);
 
     if (result.performed) {
@@ -242,7 +247,8 @@ export class ConversationService {
     if (conversation.status === "opted_out") await this.deps.repository.suppress(this.suppressionKey(conversation));
     if (conversation.status === "resolved") conversation.resolvedAt ??= this.timestamp();
     if (conversation.status === "handoff") this.log(conversation, "handoff");
-    for (const reply of result.replies) this.addMessage(conversation, "agent", reply, channel);
+    const sources = result.decision!.replies;
+    result.replies.forEach((text, i) => this.addMessage(conversation, "agent", text, channel, render(sources[i]!, "en")));
   }
 
   /** Saves and tells listeners (the ops console) that the record changed. */
@@ -290,9 +296,9 @@ export class ConversationService {
     return conversation;
   }
 
-  private addMessage(conversation: Conversation, from: Message["from"], text: string, channel?: "voice"): void {
+  private addMessage(conversation: Conversation, from: Message["from"], text: string, channel?: "voice", english?: string): void {
     conversation.updatedAt = this.timestamp();
-    conversation.messages.push({ from, text, at: conversation.updatedAt, ...(channel ? { channel } : {}) });
+    conversation.messages.push({ from, text, at: conversation.updatedAt, ...(channel ? { channel } : {}), ...(english ? { english } : {}) });
   }
 
   private log(conversation: Conversation, event: string, detail?: string): void {

@@ -64,7 +64,8 @@ export class ChatService {
       status: c.status,
       withHuman: c.humanTakeover,
       call: callState(c),
-      messages: c.messages,
+      // `english` is a console note and never goes to the customer.
+      messages: c.messages.map(({ english: _english, ...message }) => message),
     };
   }
 

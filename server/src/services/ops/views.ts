@@ -24,6 +24,13 @@ export function toSummary(c: Conversation) {
   };
 }
 
+/** Where the conversation's single voice call has got to. */
+function voiceState({ voice }: Conversation) {
+  if (!voice) return "none";
+  if (voice.endedAt) return voice.startedAt ? "ended" : "declined";
+  return voice.startedAt ? "active" : "waiting";
+}
+
 export function toDetail(c: Conversation) {
-  return { ...toSummary(c), messages: c.messages, timeline: c.timeline };
+  return { ...toSummary(c), voice: voiceState(c), messages: c.messages, timeline: c.timeline };
 }

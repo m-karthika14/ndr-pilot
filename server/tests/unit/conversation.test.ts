@@ -64,6 +64,17 @@ describe("conversation agent", () => {
     expect(replies[1]![0]).toMatch(/[\u0B80-\u0BFF]/);
   });
 
+  it("gives the console an English line for every message, without a model", async () => {
+    const tms = new FakeTms(fakeNdr("COD_NOT_READY", "ta"));
+    const { service, repository } = buildAgent(tms);
+    const { id } = await service.start("AWB1", "key");
+    await service.receive(id, "நாளை மாலை");
+    const [opening, customer, reply] = (await repository.get(id))!.messages;
+    expect(opening!.english).toMatch(/^Hi Asha, this is delivery support/);
+    expect(customer!.english).toBe("Wants another delivery: tomorrow, evening");
+    expect(reply!.english).toMatch(/^Just to confirm/);
+  });
+
   it("follows the brand's tone, languages and allowed actions", async () => {
     const tms = new FakeTms(fakeNdr("COD_NOT_READY", "ta"));
     const { service, brands } = buildAgent(tms);

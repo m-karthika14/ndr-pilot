@@ -17,6 +17,14 @@ const BUBBLE = {
   operator: "ml-auto bg-indigo-100",
 };
 
+const VOICE = {
+  none: "Not offered",
+  waiting: "Waiting for the customer",
+  active: "In progress",
+  ended: "Ended",
+  declined: "Declined",
+};
+
 export default function ConversationDetails() {
   const { id = "" } = useParams();
   const { data, error, refresh } = useLive(() => api<Detail>(`/conversations/${id}`), id);
@@ -64,7 +72,8 @@ export default function ConversationDetails() {
         <span>{label(data.reasonCode)}</span>
         <span>{LANGUAGES[data.language] ?? data.language}</span>
         <StatusBadge status={data.status} />
-        <button onClick={() => act("call")} disabled={optedOut} className="ml-auto rounded-lg border border-slate-300 px-3 py-1.5 font-medium disabled:opacity-40">
+        <span>Voice call: {VOICE[data.voice]}</span>
+        <button onClick={() => act("call")} disabled={optedOut || data.voice !== "none"} className="ml-auto rounded-lg border border-slate-300 px-3 py-1.5 font-medium disabled:opacity-40">
           Offer voice call
         </button>
         <button onClick={createLink} className="rounded border border-slate-300 px-3 py-1.5 font-medium">
@@ -89,6 +98,11 @@ export default function ConversationDetails() {
             {data.messages.map((message, index) => (
               <li key={index} className={`w-fit max-w-[85%] rounded-lg px-3 py-2 text-sm ${BUBBLE[message.from]}`}>
                 <p className="whitespace-pre-wrap break-words">{message.text}</p>
+                {message.english && message.english !== message.text && (
+                  <p className="mt-1 border-t border-slate-300/70 pt-1 whitespace-pre-wrap break-words text-xs text-slate-600">
+                    {message.from === "customer" ? "Understood" : "English"}: {message.english}
+                  </p>
+                )}
                 <p className="mt-1 text-[11px] text-slate-500">{message.from}{message.channel === "voice" && " (voice)"} · {new Date(message.at).toLocaleTimeString()}</p>
               </li>
             ))}

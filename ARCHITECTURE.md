@@ -130,6 +130,13 @@ flowchart LR
 | `client/src/pages/Brands.tsx` | Brand settings screen |
 | `client/src/components/VoiceCall.tsx` | Speaks and listens in the browser |
 
+The console shows an English line under each message: the same template rendered
+in English for replies, and `understanding/describe.ts` for customer messages. No
+translation service is used.
+
+Limitation: Chrome's speech recognition sends call audio to Google, so PII masking
+does not cover voice.
+
 Trade-off: the voice call uses the browser's speech engine. It is free and reuses
 every safety rule, but it does not ring a phone, and the browser vendor processes
 the audio. A real rollout would put a telephony provider behind the same service

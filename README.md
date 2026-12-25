@@ -23,6 +23,9 @@ AI-assisted recovery of failed deliveries (Dellivery NDR rescue).
 | Per-brand tone, allowed actions and languages | Built, tested |
 | Cost per rescued shipment | Built; prices and exchange rate are stated assumptions |
 | Voice call for silent customers | Built as an in-browser call (not a phone call); speech itself not tested automatically |
+| English view in the console | Template replies shown in English; customer messages shown as what the agent understood (not a word-for-word translation). No model cost |
+
+**Privacy limitation of voice:** the call uses the browser's speech recognition. In Chrome this sends the audio to Google's servers, so anything spoken (including an address) leaves this system unmasked. A real rollout would need a speech service under a data agreement, or voice switched off per brand (**Brand settings**).
 
 The customer chat looks like a messaging app but is not connected to WhatsApp. In
 production a messaging provider would send each customer their chat link.
