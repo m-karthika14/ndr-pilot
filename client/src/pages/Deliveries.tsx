@@ -5,7 +5,7 @@
  */
 import { Link } from "react-router-dom";
 import { api } from "../api";
-import { label, Page } from "../components/ui";
+import { label, Page, ViewButton } from "../components/ui";
 import { useLive } from "../hooks";
 import type { NdrRow } from "../types";
 
@@ -18,7 +18,7 @@ export default function Deliveries() {
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
             <tr>
-              {["Shipment", "Customer", "Brand", "Reason", "Courier remark", "Attempt", "COD", "Failed at"].map((heading) => (
+              {["Shipment", "Customer", "Brand", "Reason", "Courier remark", "Attempt", "COD", "Failed at", "Action"].map((heading) => (
                 <th key={heading} className="px-4 py-3 font-medium">{heading}</th>
               ))}
             </tr>
@@ -36,6 +36,7 @@ export default function Deliveries() {
                 <td className="whitespace-nowrap px-4 py-3 text-slate-500">
                   {new Date(row.attempted_at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
                 </td>
+                <td className="px-4 py-3"><ViewButton to={`/ops/shipments/${row.awb}`} awb={row.awb} /></td>
               </tr>
             ))}
           </tbody>

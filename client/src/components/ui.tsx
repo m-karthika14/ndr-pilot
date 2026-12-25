@@ -5,6 +5,7 @@
  * Connected to: used by the pages.
  */
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 
 /** "CUSTOMER_NOT_REACHABLE" becomes "Customer not reachable". */
 export const label = (value: string) => value.replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
@@ -67,6 +68,16 @@ export function Stat({ name, value, note }: { name: string; value: string | numb
       <p className="mt-2 text-3xl font-semibold">{value}</p>
       {note && <p className="mt-1 text-xs text-slate-500">{note}</p>}
     </Card>
+  );
+}
+
+/** A clearly clickable "View" button that opens a row's detail page. */
+export function ViewButton({ to, awb }: { to: string; awb: string }) {
+  return (
+    <Link to={to} aria-label={`View ${awb}`}
+      className="rounded-lg border border-blue-700 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-700 hover:text-white">
+      View
+    </Link>
   );
 }
 

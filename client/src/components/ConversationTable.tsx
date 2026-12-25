@@ -5,7 +5,7 @@
  */
 import { Link } from "react-router-dom";
 import type { Summary } from "../types";
-import { label, LANGUAGES, StatusBadge } from "./ui";
+import { label, LANGUAGES, StatusBadge, ViewButton } from "./ui";
 
 export default function ConversationTable({ rows, empty }: { rows?: Summary[]; empty: string }) {
   return (
@@ -13,7 +13,7 @@ export default function ConversationTable({ rows, empty }: { rows?: Summary[]; e
       <table className="w-full text-left text-sm">
         <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
           <tr>
-            {["Shipment", "Customer", "Brand", "Reason", "Language", "Status", "Outcome", "Updated"].map((heading) => (
+            {["Shipment", "Customer", "Brand", "Reason", "Language", "Status", "Outcome", "Updated", "Action"].map((heading) => (
               <th key={heading} className="px-4 py-3 font-medium">{heading}</th>
             ))}
           </tr>
@@ -34,10 +34,11 @@ export default function ConversationTable({ rows, empty }: { rows?: Summary[]; e
               <td className="whitespace-nowrap px-4 py-3 text-slate-500">
                 {new Date(row.updatedAt).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
               </td>
+              <td className="px-4 py-3"><ViewButton to={`/ops/conversations/${row.id}`} awb={row.awb} /></td>
             </tr>
           ))}
           {!rows?.length && (
-            <tr><td colSpan={8} className="px-4 py-10 text-center text-slate-500">{rows ? empty : "Loading…"}</td></tr>
+            <tr><td colSpan={9} className="px-4 py-10 text-center text-slate-500">{rows ? empty : "Loading…"}</td></tr>
           )}
         </tbody>
       </table>
