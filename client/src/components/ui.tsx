@@ -1,65 +1,73 @@
 /**
- * @file Small shared pieces of the console: labels, status badge, metric tiles
- * and the page frame.
+ * @file Shared building blocks of the console: labels, page header, card, stat
+ * tile and status badge.
  *
  * Connected to: used by the pages.
  */
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
-import type { Metrics } from "../types";
 
 /** "CUSTOMER_NOT_REACHABLE" becomes "Customer not reachable". */
 export const label = (value: string) => value.replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
 
 export const LANGUAGES: Record<string, string> = { en: "English", hinglish: "Hinglish", hi: "Hindi", ta: "Tamil" };
 
+/** Badges always carry text, so colour is never the only signal. */
 const STATUS_STYLE: Record<string, string> = {
-  awaiting_customer: "bg-amber-100 text-amber-800",
-  resolved: "bg-emerald-100 text-emerald-800",
-  handoff: "bg-rose-100 text-rose-800",
-  opted_out: "bg-slate-200 text-slate-700",
-  closed: "bg-slate-200 text-slate-700",
+  awaiting_customer: "bg-amber-50 text-amber-800 ring-amber-200",
+  resolved: "bg-emerald-50 text-emerald-800 ring-emerald-200",
+  handoff: "bg-rose-50 text-rose-800 ring-rose-200",
+  opted_out: "bg-slate-100 text-slate-700 ring-slate-200",
+  closed: "bg-slate-100 text-slate-700 ring-slate-200",
 };
 
 export function StatusBadge({ status }: { status: string }) {
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[status] ?? ""}`}>{label(status)}</span>;
+  return (
+    <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${STATUS_STYLE[status] ?? ""}`}>
+      {label(status)}
+    </span>
+  );
 }
 
-export function Page({ title, children }: { title: string; children: ReactNode }) {
+export function Page({ title, subtitle, actions, error, children }: {
+  title: string;
+  subtitle?: string;
+  actions?: ReactNode;
+  error?: string;
+  children: ReactNode;
+}) {
   return (
-    <div className="mx-auto max-w-7xl p-4 sm:p-6">
-      <header className="mb-5 flex items-center justify-between">
-        <Link to="/ops" className="text-sm font-semibold text-indigo-700">NDR Pilot</Link>
-        <h1 className="text-lg font-semibold">{title}</h1>
+    <div className="mx-auto max-w-7xl p-5 lg:p-8">
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+          {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
+        </div>
+        {actions}
       </header>
+      {error && <p role="alert" className="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
       {children}
     </div>
   );
 }
 
-export function MetricTiles({ metrics }: { metrics: Metrics }) {
-  const tiles: [string, string | number][] = [
-    ["NDR events", metrics.ndrEvents],
-    ["Contacted", metrics.contacted],
-    ["Resolved", metrics.resolved],
-    ["Rescued", metrics.rescued],
-    ["Rescued %", `${metrics.rescuedPercent}%`],
-    ["Median time to resolve", metrics.medianMinutesToResolve === null ? "—" : metrics.medianMinutesToResolve < 1 ? "< 1 min" : `${metrics.medianMinutesToResolve} min`],
-    ["Awaiting reply", metrics.pending],
-    ["Needs a human", metrics.handoffs],
-    ["Returns", metrics.returns],
-    ["Opt-outs", metrics.optOuts],
-    ["Replied", metrics.responded],
-    ["Failed writes", metrics.failedWrites],
-  ];
+export function Card({ title, note, className = "", children }: { title?: string; note?: string; className?: string; children: ReactNode }) {
   return (
-    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-      {tiles.map(([name, value]) => (
-        <div key={name} className="rounded-lg border border-slate-200 bg-white p-3">
-          <dt className="text-xs text-slate-500">{name}</dt>
-          <dd className="mt-1 text-2xl font-semibold">{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <section className={`rounded-xl border border-slate-200 bg-white p-5 shadow-sm ${className}`}>
+      {title && <h2 className="text-sm font-semibold">{title}</h2>}
+      {note && <p className="mt-0.5 text-xs text-slate-500">{note}</p>}
+      <div className={title ? "mt-4" : ""}>{children}</div>
+    </section>
   );
 }
+
+export function Stat({ name, value, note }: { name: string; value: string | number; note?: string }) {
+  return (
+    <Card>
+      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{name}</p>
+      <p className="mt-2 text-3xl font-semibold">{value}</p>
+      {note && <p className="mt-1 text-xs text-slate-500">{note}</p>}
+    </Card>
+  );
+}
+
+export const field = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm";

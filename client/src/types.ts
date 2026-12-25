@@ -22,8 +22,15 @@ export interface Detail extends Summary {
   timeline: { at: string; event: string; detail?: string }[];
 }
 
+export interface Group {
+  key: string;
+  total: number;
+  rescued?: number;
+}
+
 export interface Metrics {
   ndrEvents: number;
+  conversations: number;
   contacted: number;
   responded: number;
   resolved: number;
@@ -35,4 +42,23 @@ export interface Metrics {
   returns: number;
   optOuts: number;
   failedWrites: number;
+  byReason: Group[];
+  byStatus: Group[];
+  byLanguage: Group[];
+  byBrand: Group[];
+  byDay: Group[];
+  eventsByReason: Group[];
+}
+
+export interface NdrRow {
+  ndr_id: string;
+  awb: string;
+  brand: string;
+  reason_code: string;
+  courier_remark: string;
+  attempt_no: number;
+  attempted_at: string;
+  cod_amount: number;
+  city: string;
+  customer: { name: string; phone: string };
 }

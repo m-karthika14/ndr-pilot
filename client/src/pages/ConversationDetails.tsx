@@ -57,8 +57,8 @@ export default function ConversationDetails() {
   const optedOut = data.status === "opted_out";
 
   return (
-    <Page title={data.awb}>
-      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 text-sm">
+    <Page title={data.awb} subtitle="Conversation and shipment timeline">
+      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white shadow-sm p-3 text-sm">
         <span>{data.customer}, {data.city}</span>
         <span>{data.brand}</span>
         <span>{label(data.reasonCode)}</span>
@@ -68,19 +68,19 @@ export default function ConversationDetails() {
           Customer link
         </button>
         <button onClick={() => act(data.humanTakeover ? "release" : "takeover")} disabled={optedOut}
-          className="rounded bg-indigo-600 px-3 py-1.5 font-medium text-white disabled:opacity-40">
+          className="rounded bg-blue-700 px-3 py-1.5 font-medium text-white disabled:opacity-40">
           {data.humanTakeover ? "Return to agent" : "Take over"}
         </button>
       </div>
       {link && (
         <p className="mb-3 break-all text-sm">
-          Customer link (replaces any earlier one): <a className="text-indigo-700 underline" href={link} target="_blank" rel="noreferrer">{link}</a>
+          Customer link (replaces any earlier one): <a className="text-blue-700 underline" href={link} target="_blank" rel="noreferrer">{link}</a>
         </p>
       )}
       {actionError && <p role="alert" className="mb-3 text-sm text-rose-700">{actionError}</p>}
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <section className="rounded-lg border border-slate-200 bg-white p-4 lg:col-span-2">
+        <section className="rounded-xl border border-slate-200 bg-white shadow-sm p-4 lg:col-span-2">
           <h2 className="mb-3 font-semibold">Conversation</h2>
           <ul className="space-y-2">
             {data.messages.map((message, index) => (
@@ -98,7 +98,7 @@ export default function ConversationDetails() {
           </form>
         </section>
 
-        <section className="rounded-lg border border-slate-200 bg-white p-4">
+        <section className="rounded-xl border border-slate-200 bg-white shadow-sm p-4">
           <h2 className="mb-3 font-semibold">Timeline</h2>
           <ol className="space-y-2 border-l border-slate-200 pl-3 text-sm">
             {data.timeline.map((entry, index) => (

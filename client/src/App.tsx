@@ -6,9 +6,13 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import type { ReactNode } from "react";
 import { token } from "./api";
+import Layout from "./components/Layout";
+import Attention from "./pages/Attention";
 import ConversationDetails from "./pages/ConversationDetails";
+import Conversations from "./pages/Conversations";
 import CustomerChat from "./pages/CustomerChat";
 import Dashboard from "./pages/Dashboard";
+import Deliveries from "./pages/Deliveries";
 import Home from "./pages/Home";
 import ShipmentDetails from "./pages/ShipmentDetails";
 import Login from "./pages/Login";
@@ -20,10 +24,15 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/chat/:token" element={<CustomerChat />} />
-      <Route path="/ops/shipments/:awb" element={<Private><ShipmentDetails /></Private>} />
       <Route path="/login" element={<Login />} />
-      <Route path="/ops" element={<Private><Dashboard /></Private>} />
-      <Route path="/ops/conversations/:id" element={<Private><ConversationDetails /></Private>} />
+      <Route path="/ops" element={<Private><Layout /></Private>}>
+        <Route index element={<Dashboard />} />
+        <Route path="conversations" element={<Conversations />} />
+        <Route path="conversations/:id" element={<ConversationDetails />} />
+        <Route path="attention" element={<Attention />} />
+        <Route path="deliveries" element={<Deliveries />} />
+        <Route path="shipments/:awb" element={<ShipmentDetails />} />
+      </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

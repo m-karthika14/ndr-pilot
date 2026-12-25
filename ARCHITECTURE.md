@@ -79,7 +79,13 @@ flowchart LR
 | `server/src/routes/opsRoutes.ts` | Login, list, detail, takeover, reply, metrics |
 | `server/src/services/ops/` | Token auth, metric definitions, safe views |
 | `server/src/realtime/socket.ts` | Live "something changed" events |
-| `client/src/App.tsx`, `pages/`, `components/` | Console screens |
+| `client/src/App.tsx` | Routes |
+| `client/src/components/Layout.tsx` | Sidebar and page frame |
+| `client/src/components/charts.tsx` | Bar and column charts, no chart library |
+| `client/src/components/ConversationTable.tsx`, `ui.tsx` | Shared table, cards and badges |
+| `client/src/pages/Dashboard.tsx` | Headline numbers and charts |
+| `client/src/pages/Conversations.tsx`, `Attention.tsx`, `Deliveries.tsx` | Sidebar sections |
+| `client/src/pages/ConversationDetails.tsx` | Chat, timeline, takeover |
 | `client/src/api.ts`, `hooks.ts` | Server calls and live reload |
 
 Trade-off: one shared operator password is enough for a pilot demo; real use needs
