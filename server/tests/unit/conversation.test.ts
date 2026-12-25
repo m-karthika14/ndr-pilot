@@ -22,6 +22,20 @@ describe("conversation agent", () => {
     expect(tms.writes.map((w) => w.operation)).toEqual(["reattempt"]);
   });
 
+  it("does not reopen the questions after the booking is done", async () => {
+    const tms = new FakeTms(fakeNdr("CUSTOMER_REFUSED"));
+    const { replies, conversation } = await chat(tms, ["tomorrow morning", "yes", "yes", "ok", "hmm"]);
+    for (const reply of replies.slice(3)) expect(reply[0]).toContain("all set");
+    expect(conversation.status).toBe("resolved");
+    expect(tms.writes).toHaveLength(1);
+  });
+
+  it("still lets the customer change a booking", async () => {
+    const tms = new FakeTms(fakeNdr("CUSTOMER_REFUSED"));
+    await chat(tms, ["tomorrow morning", "yes", "make it evening", "yes"]);
+    expect(tms.writes.map((w) => w.body.slot)).toEqual(["morning", "evening"]);
+  });
+
   it("never books a Sunday or more than 3 days ahead", async () => {
     const tms = new FakeTms(fakeNdr("CUSTOMER_NOT_REACHABLE"));
     const { replies } = await chat(tms, ["Sunday morning", "yes"]);

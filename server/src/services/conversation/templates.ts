@@ -19,7 +19,7 @@ export type Reply =
         | "confirmPrepaid" | "confirmRto" | "doneAddress" | "doneRto" | "optedOut" | "politeClose"
         | "noPromise" | "redirect" | "whatInstead" | "yesOrNo" | "askAddress" | "askCod" | "askSlot"
         | "askDate" | "tooLate" | "noSunday" | "badPincode" | "unservedPincode" | "askHouse"
-        | "askPincode" | "handoff" | "pending" | "failed" | "reminder";
+        | "askPincode" | "handoff" | "pending" | "failed" | "reminder" | "allSet";
     };
 
 type Row = Record<Language, string>;
@@ -161,6 +161,11 @@ const TEXT: Record<Exclude<Reply["key"], "open">, Row> = {
     "Yeh change nahi ho paya. Hamari team aapse contact karegi.",
     "यह बदलाव नहीं हो पाया। हमारी टीम आपसे संपर्क करेगी।",
     "இந்த மாற்றத்தைச் செய்ய முடியவில்லை. எங்கள் குழு உங்களைத் தொடர்பு கொள்ளும்."),
+  allSet: row(
+    "You're all set, your request is saved. To change the day or time, just tell me.",
+    "Sab set hai, aapki request save ho gayi hai. Din ya time badalna ho to bataiye.",
+    "आपका अनुरोध सहेज लिया गया है। दिन या समय बदलना हो तो बताएँ।",
+    "உங்கள் கோரிக்கை பதிவாகிவிட்டது. நாள் அல்லது நேரத்தை மாற்ற வேண்டுமானால் சொல்லுங்கள்."),
   reminder: row(
     "Reminder: your parcel is still waiting. Reply with a day and time, or STOP to opt out.",
     "Reminder: aapka parcel abhi pending hai. Din aur time batayiye, ya band karne ke liye STOP likhiye.",

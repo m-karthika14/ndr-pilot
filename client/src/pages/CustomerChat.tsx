@@ -106,7 +106,8 @@ export default function CustomerChat() {
       </ul>
 
       {sendError && <p role="alert" className="bg-rose-50 px-3 py-1 text-xs text-rose-700">{sendError}</p>}
-      {!optedOut && (
+      {/* Suggestions only while we are waiting for an answer. */}
+      {data.status === "awaiting_customer" && (
         <div className="flex flex-wrap gap-2 px-3 pb-2">
           {QUICK_REPLIES[data.language].map((reply) => (
             <button key={reply} onClick={() => send(reply)} disabled={!!sending}

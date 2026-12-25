@@ -53,6 +53,11 @@ export function decide(previous: Memory, heard: Understanding, context: Decision
 
   if (heard.intent !== "unclear") memory.unclearCount = 0;
 
+  // Once an action is done, a stray "yes", "no" or "thanks" must not reopen the
+  // questions. A new day, slot or address is still handled below.
+  const chatter = heard.intent === "confirm" || heard.intent === "deny" || heard.intent === "unclear";
+  if (memory.status === "resolved" && !memory.proposal && chatter) return say({ key: "allSet" });
+
   switch (heard.intent) {
     case "opt_out":
       memory.status = "opted_out";
