@@ -22,6 +22,7 @@ export default function ConversationDetails() {
   const { data, error, refresh } = useLive(() => api<Detail>(`/conversations/${id}`), id);
   const [draft, setDraft] = useState("");
   const [actionError, setActionError] = useState("");
+  const [link, setLink] = useState("");
 
   /** Performs an operator action, then reloads. */
   async function act(path: string, body: unknown = {}) {
@@ -33,6 +34,17 @@ export default function ConversationDetails() {
     } catch (failure) {
       setActionError((failure as Error).message);
       return false;
+    }
+  }
+
+  /** Makes a new private link to the customer's side of this chat. */
+  async function createLink() {
+    try {
+      const { token } = await api<{ token: string }>(`/conversations/${id}/link`, {});
+      setLink(`${window.location.origin}/chat/${token}`);
+      await refresh();
+    } catch (failure) {
+      setActionError((failure as Error).message);
     }
   }
 
@@ -52,11 +64,19 @@ export default function ConversationDetails() {
         <span>{label(data.reasonCode)}</span>
         <span>{LANGUAGES[data.language] ?? data.language}</span>
         <StatusBadge status={data.status} />
+        <button onClick={createLink} className="ml-auto rounded border border-slate-300 px-3 py-1.5 font-medium">
+          Customer link
+        </button>
         <button onClick={() => act(data.humanTakeover ? "release" : "takeover")} disabled={optedOut}
-          className="ml-auto rounded bg-indigo-600 px-3 py-1.5 font-medium text-white disabled:opacity-40">
+          className="rounded bg-indigo-600 px-3 py-1.5 font-medium text-white disabled:opacity-40">
           {data.humanTakeover ? "Return to agent" : "Take over"}
         </button>
       </div>
+      {link && (
+        <p className="mb-3 break-all text-sm">
+          Customer link (replaces any earlier one): <a className="text-indigo-700 underline" href={link} target="_blank" rel="noreferrer">{link}</a>
+        </p>
+      )}
       {actionError && <p role="alert" className="mb-3 text-sm text-rose-700">{actionError}</p>}
 
       <div className="grid gap-4 lg:grid-cols-3">
