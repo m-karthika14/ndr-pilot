@@ -15,6 +15,8 @@ export class NdrPoller {
     private readonly ingestion: NdrIngestionService,
     private readonly intervalMs: number,
     private readonly logger: Logger,
+    /** Runs after a successful sync, e.g. outreach. */
+    private readonly afterSync: () => Promise<unknown> = async () => {},
   ) {}
 
   /** Syncs once now, then on every interval. An interval of 0 disables polling. */
@@ -34,6 +36,7 @@ export class NdrPoller {
     this.running = true;
     try {
       this.logger.info(await this.ingestion.syncOpen(), "NDR sync finished");
+      await this.afterSync();
     } catch (error) {
       this.logger.error({ err: error }, "NDR sync failed; will retry next interval");
     } finally {

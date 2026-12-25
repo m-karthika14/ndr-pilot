@@ -18,7 +18,7 @@ export class MongoConversationRepository implements ConversationRepository {
   }
 
   list(): Promise<Conversation[]> {
-    return ConversationModel.find({}, { _id: 0, __v: 0 }).sort({ updatedAt: -1 }).limit(500).lean<Conversation[]>().exec();
+    return ConversationModel.find({}, { _id: 0, __v: 0 }).sort({ updatedAt: -1 }).limit(5000).lean<Conversation[]>().exec();
   }
 
   async suppress(key: string): Promise<void> {

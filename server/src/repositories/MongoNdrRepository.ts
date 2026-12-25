@@ -24,6 +24,6 @@ export class MongoNdrRepository implements NdrRepository {
   }
 
   async list(limit: number): Promise<NdrEvent[]> {
-    return NdrEventModel.find().sort({ attempted_at: -1 }).limit(limit).lean<NdrEvent[]>().exec();
+    return NdrEventModel.find({}, { _id: 0, __v: 0, createdAt: 0, updatedAt: 0 }).sort({ attempted_at: -1 }).limit(limit).lean<NdrEvent[]>().exec();
   }
 }

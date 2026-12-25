@@ -23,6 +23,8 @@ export interface TimelineEvent {
 
 export interface Conversation {
   id: string;
+  /** "auto" = started by outreach; "eval" = started through the test hooks. */
+  source: "auto" | "eval";
   awb: string;
   brand: string;
   reasonCode: ReasonCode;

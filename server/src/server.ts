@@ -19,6 +19,7 @@ import { MongoConversationRepository } from "./repositories/MongoConversationRep
 import { MongoNdrRepository } from "./repositories/MongoNdrRepository.js";
 import type { NdrRepository } from "./repositories/NdrRepository.js";
 import { ConversationService } from "./services/conversation/ConversationService.js";
+import { OutreachService } from "./services/conversation/OutreachService.js";
 import { ReminderService } from "./services/conversation/ReminderService.js";
 import { NdrIngestionService } from "./services/ndr/NdrIngestionService.js";
 import { NdrPoller } from "./services/ndr/NdrPoller.js";
@@ -64,5 +65,6 @@ createApp({
 
 if (config.TMS_API_KEY) {
   const ingestion = new NdrIngestionService(registry.forKey(config.TMS_API_KEY), ndrRepository);
-  new NdrPoller(ingestion, config.NDR_POLL_INTERVAL_SECONDS * 1000, logger).start();
+  const outreach = new OutreachService(ndrRepository, conversationRepository, conversations, config.TMS_API_KEY, config.AUTO_OUTREACH_LIMIT);
+  new NdrPoller(ingestion, config.NDR_POLL_INTERVAL_SECONDS * 1000, logger, () => outreach.run()).start();
 }

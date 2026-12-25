@@ -25,6 +25,8 @@ export interface ConversationServiceDependencies {
   tmsFor: (apiKey: string) => TmsGateway;
   secrets: SecretBox;
   now?: () => number;
+  /** Called after every saved change. */
+  onChange?: (conversationId: string) => void;
 }
 
 export class ConversationService {
@@ -38,15 +40,22 @@ export class ConversationService {
 
   /** Reads the shipment's NDR from the TMS and sends the opening message. */
   async start(awb: string, apiKey: string): Promise<{ id: string; messages: string[] }> {
-    const tms = this.deps.tmsFor(apiKey);
-    const ndr = await tms.getNdrByAwb(awb);
+    const ndr = await this.deps.tmsFor(apiKey).getNdrByAwb(awb);
     if (!ndr) throw new NotFoundError(`No NDR for ${awb}`);
+    return this.open(ndr, apiKey, "eval");
+  }
 
-    const conversation = this.newConversation(ndr, apiKey);
+  /** Same, for an event already fetched by the poller. */
+  startFromEvent(ndr: NdrEvent, apiKey: string): Promise<{ id: string; messages: string[] }> {
+    return this.open(ndr, apiKey, "auto");
+  }
+
+  private async open(ndr: NdrEvent, apiKey: string, source: Conversation["source"]): Promise<{ id: string; messages: string[] }> {
+    const conversation = this.newConversation(ndr, apiKey, source);
     if (await this.deps.repository.isSuppressed(this.suppressionKey(conversation))) {
       conversation.status = "opted_out";
       this.log(conversation, "not_contacted", "customer previously sent STOP");
-      await this.deps.repository.save(conversation);
+      await this.persist(conversation);
       return { id: conversation.id, messages: [] };
     }
 
@@ -60,7 +69,7 @@ export class ConversationService {
     });
     this.log(conversation, "conversation_started", ndr.reason_code);
     this.addMessage(conversation, "agent", opening);
-    await this.deps.repository.save(conversation);
+    await this.persist(conversation);
     return { id: conversation.id, messages: [opening] };
   }
 
@@ -73,7 +82,7 @@ export class ConversationService {
 
       // After STOP nothing is sent; during takeover only the operator replies.
       if (conversation.status === "opted_out" || conversation.humanTakeover) {
-        await this.deps.repository.save(conversation);
+        await this.persist(conversation);
         return [];
       }
 
@@ -90,7 +99,7 @@ export class ConversationService {
       };
       const result = (await this.deps.graph.invoke({ text }, this.config(id, run))) as AgentState;
       await this.record(conversation, result);
-      await this.deps.repository.save(conversation);
+      await this.persist(conversation);
       return result.replies;
     });
   }
@@ -108,7 +117,7 @@ export class ConversationService {
         this.addMessage(conversation, "agent", render({ key: "reminder" }, conversation.language));
         this.log(conversation, "reminder_sent");
       }
-      await this.deps.repository.save(conversation);
+      await this.persist(conversation);
     });
   }
 
@@ -121,7 +130,9 @@ export class ConversationService {
     if (result.performed) {
       const { action, outcome } = result.performed;
       this.log(conversation, `tms_${action.type}`, outcome);
-      if (outcome === "applied" || outcome === "already_applied") conversation.outcome = action.type;
+      // An opt-out must not erase an earlier rescue from the metrics.
+      const succeeded = outcome === "applied" || outcome === "already_applied";
+      if (succeeded && (action.type !== "opt_out" || !conversation.outcome)) conversation.outcome = action.type;
     }
     if (conversation.status === "opted_out") await this.deps.repository.suppress(this.suppressionKey(conversation));
     if (conversation.status === "resolved") conversation.resolvedAt ??= this.timestamp();
@@ -129,11 +140,18 @@ export class ConversationService {
     for (const reply of result.replies) this.addMessage(conversation, "agent", reply);
   }
 
-  private newConversation(ndr: NdrEvent, apiKey: string): Conversation {
+  /** Saves and tells listeners (the ops console) that the record changed. */
+  private async persist(conversation: Conversation): Promise<void> {
+    await this.deps.repository.save(conversation);
+    this.deps.onChange?.(conversation.id);
+  }
+
+  private newConversation(ndr: NdrEvent, apiKey: string, source: Conversation["source"]): Conversation {
     const preferred = ndr.customer.preferred_language;
     const at = this.timestamp();
     return {
       id: randomUUID(),
+      source,
       awb: ndr.awb,
       brand: ndr.brand,
       reasonCode: ndr.reason_code,
