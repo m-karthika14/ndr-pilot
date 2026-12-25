@@ -9,8 +9,10 @@ import { Router, type RequestHandler } from "express";
 import { z } from "zod";
 import type { ChatService } from "../services/chat/ChatService.js";
 import type { CostRepository } from "../repositories/CostRepository.js";
+import type { BrandRepository } from "../repositories/BrandRepository.js";
 import type { ConversationRepository } from "../repositories/ConversationRepository.js";
 import type { NdrRepository } from "../repositories/NdrRepository.js";
+import { BRAND_ACTIONS, BRANDS, LANGUAGE_CODES, TONES } from "../services/brand/BrandConfig.js";
 import { NotFoundError, type ConversationService } from "../services/conversation/ConversationService.js";
 import type { OperatorAuth } from "../services/ops/auth.js";
 import { computeCost, type CostSettings } from "../services/ops/cost.js";
@@ -24,9 +26,18 @@ export interface OpsDependencies {
   repository: ConversationRepository;
   events: NdrRepository;
   chat: ChatService;
+  brands: BrandRepository;
   costs: CostRepository;
   costSettings: CostSettings;
 }
+
+const brandBody = z.object({
+  brand: z.enum(BRANDS),
+  tone: z.enum(TONES),
+  allowedActions: z.array(z.enum(BRAND_ACTIONS)),
+  languages: z.array(z.enum(LANGUAGE_CODES)).min(1, "Choose at least one language"),
+  voiceEnabled: z.boolean(),
+});
 
 const FILTERS = ["status", "reasonCode", "brand", "language"] as const;
 
@@ -36,7 +47,7 @@ const requireOperator = (auth: OperatorAuth): RequestHandler => (req, res, next)
   res.status(401).json({ error: "Please log in" });
 };
 
-export function opsRoutes({ auth, conversations, repository, events, chat, costs, costSettings }: OpsDependencies): Router {
+export function opsRoutes({ auth, conversations, repository, events, chat, costs, costSettings, brands }: OpsDependencies): Router {
   const router = Router();
 
   router.post("/login", (req, res) => {
@@ -84,6 +95,15 @@ export function opsRoutes({ auth, conversations, repository, events, chat, costs
 
   router.post("/conversations/:id/link", async (req, res) => {
     res.json({ token: await chat.createLink(req.params.id) });
+  });
+
+  router.get("/brands", async (_req, res) => {
+    res.json({ data: await Promise.all(BRANDS.map((brand) => brands.get(brand))) });
+  });
+
+  router.post("/brands", async (req, res) => {
+    await brands.save(brandBody.parse(req.body));
+    res.json({ ok: true });
   });
 
   router.get("/metrics", async (_req, res) => {

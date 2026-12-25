@@ -16,6 +16,7 @@ import { TmsActionService, type ActionOutcome, type ShipmentGateway } from "../.
 import type { TmsAction } from "../../services/tms/actions.js";
 import type { TmsClient } from "../../services/tms/TmsClient.js";
 import type { ReasonCode } from "../../services/tms/types.js";
+import { pickLanguage, type BrandConfig } from "../../services/brand/BrandConfig.js";
 import { detectLanguage } from "../../services/understanding/language.js";
 import type { Interpreter, Language, Understanding } from "../../services/understanding/types.js";
 
@@ -33,6 +34,8 @@ export interface RunContext {
   shipment: ShipmentContext;
   tms: ShipmentGateway & Pick<TmsClient, "checkPincode">;
   today: string;
+  /** The brand's current rules. */
+  brand: BrandConfig;
 }
 
 /** A write the agent performed, for the timeline. */
@@ -69,7 +72,7 @@ export function buildNdrGraph(interpreter: Interpreter, checkpointer: BaseCheckp
     });
     return {
       heard,
-      language: detectLanguage(state.text) ?? state.language,
+      language: pickLanguage(context(config).brand, detectLanguage(state.text) ?? state.language),
       performed: null,
       pincodeServiceable: null,
     };
@@ -93,6 +96,7 @@ export function buildNdrGraph(interpreter: Interpreter, checkpointer: BaseCheckp
       reasonCode: run.shipment.reasonCode,
       city: run.shipment.city,
       today: run.today,
+      allowedActions: run.brand.allowedActions,
       pincodeServiceable: state.pincodeServiceable ?? undefined,
     });
     return { decision };

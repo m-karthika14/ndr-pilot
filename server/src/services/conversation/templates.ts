@@ -9,7 +9,7 @@ import type { Slot } from "../tms/types.js";
 import type { Language } from "../understanding/types.js";
 
 export type Reply =
-  | { key: "open"; reason: string; name: string; brand: string }
+  | { key: "open"; reason: string; name: string; brand: string; tone?: "friendly" | "formal"; canPrepay?: boolean; canFixAddress?: boolean }
   | { key: "confirmSlot"; date: string; slot: Slot }
   | { key: "confirmAddress"; address: string }
   | { key: "doneReattempt"; date: string; slot: Slot }
@@ -19,7 +19,7 @@ export type Reply =
         | "confirmPrepaid" | "confirmRto" | "doneAddress" | "doneRto" | "optedOut" | "politeClose"
         | "noPromise" | "redirect" | "whatInstead" | "yesOrNo" | "askAddress" | "askCod" | "askSlot"
         | "askDate" | "tooLate" | "noSunday" | "badPincode" | "unservedPincode" | "askHouse"
-        | "askPincode" | "handoff" | "pending" | "failed" | "reminder" | "allSet";
+        | "askPincode" | "handoff" | "pending" | "failed" | "reminder" | "allSet" | "notAllowed";
     };
 
 type Row = Record<Language, string>;
@@ -166,6 +166,11 @@ const TEXT: Record<Exclude<Reply["key"], "open">, Row> = {
     "Sab set hai, aapki request save ho gayi hai. Din ya time badalna ho to bataiye.",
     "आपका अनुरोध सहेज लिया गया है। दिन या समय बदलना हो तो बताएँ।",
     "உங்கள் கோரிக்கை பதிவாகிவிட்டது. நாள் அல்லது நேரத்தை மாற்ற வேண்டுமானால் சொல்லுங்கள்."),
+  notAllowed: row(
+    "That option isn't available for this order. You can ask for another delivery day, or our team can help.",
+    "Is order ke liye yeh option available nahi hai. Aap doosra delivery din bata sakte hain, ya hamari team madad karegi.",
+    "इस ऑर्डर के लिए यह विकल्प उपलब्ध नहीं है। आप डिलीवरी का दूसरा दिन बता सकते हैं, या हमारी टीम मदद करेगी।",
+    "இந்த ஆர்டருக்கு அந்த வசதி இல்லை. வேறு டெலிவரி நாளைத் தெரிவிக்கலாம், அல்லது எங்கள் குழு உதவும்."),
   reminder: row(
     "Reminder: your parcel is still waiting. Reply with a day and time, or STOP to opt out.",
     "Reminder: aapka parcel abhi pending hai. Din aur time batayiye, ya band karne ke liye STOP likhiye.",
@@ -181,11 +186,16 @@ const PROBLEM: Record<string, Row> = {
   COD_NOT_READY: row("cash was not ready", "cash ready nahi tha", "नकद तैयार नहीं था", "பணம் தயாராக இல்லை"),
 };
 
+const GREETING: Record<"friendly" | "formal", Row> = {
+  friendly: row("Hi {name}", "Hi {name}", "नमस्ते {name}", "வணக்கம் {name}"),
+  formal: row("Dear {name}", "Namaste {name} ji", "आदरणीय {name} जी", "மதிப்பிற்குரிய {name} அவர்களே"),
+};
+
 const OPENING = row(
-  "Hi {name}, this is delivery support for your {brand} order. Delivery failed because {problem}. {question}",
-  "Hi {name}, aapke {brand} order ki delivery support. Delivery nahi ho payi kyunki {problem}. {question}",
-  "नमस्ते {name}, आपके {brand} ऑर्डर की डिलीवरी सहायता। डिलीवरी नहीं हो पाई क्योंकि {problem}। {question}",
-  "வணக்கம் {name}, உங்கள் {brand} ஆர்டரின் டெலிவரி உதவி. {problem}, அதனால் டெலிவரி ஆகவில்லை. {question}");
+  "{greeting}, this is delivery support for your {brand} order. Delivery failed because {problem}. {question}",
+  "{greeting}, aapke {brand} order ki delivery support. Delivery nahi ho payi kyunki {problem}. {question}",
+  "{greeting}, आपके {brand} ऑर्डर की डिलीवरी सहायता। डिलीवरी नहीं हो पाई क्योंकि {problem}। {question}",
+  "{greeting}, உங்கள் {brand} ஆர்டரின் டெலிவரி உதவி. {problem}, அதனால் டெலிவரி ஆகவில்லை. {question}");
 
 const OPENING_QUESTION: Record<string, Exclude<Reply["key"], "open">> = {
   ADDRESS_ISSUE: "askAddress",
@@ -211,9 +221,14 @@ const fill = (template: string, values: Record<string, string>): string =>
 /** Produces the customer-facing text for a reply. */
 export function render(reply: Reply, language: Language): string {
   if (reply.key === "open") {
-    const question = TEXT[OPENING_QUESTION[reply.reason] ?? "askDate"][language];
+    // Do not invite an option the brand has switched off.
+    const blocked =
+      (reply.reason === "COD_NOT_READY" && reply.canPrepay === false) ||
+      (reply.reason === "ADDRESS_ISSUE" && reply.canFixAddress === false);
+    const question = TEXT[blocked ? "askDate" : (OPENING_QUESTION[reply.reason] ?? "askDate")][language];
+    const greeting = fill(GREETING[reply.tone ?? "friendly"][language], { name: reply.name });
     return fill(OPENING[language], {
-      name: reply.name, brand: reply.brand, problem: PROBLEM[reply.reason]?.[language] ?? "", question,
+      greeting, brand: reply.brand, problem: PROBLEM[reply.reason]?.[language] ?? "", question,
     });
   }
   const values: Record<string, string> = {};

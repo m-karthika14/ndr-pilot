@@ -7,8 +7,10 @@
  */
 import { randomUUID } from "node:crypto";
 import type { NdrGraph, AgentState, RunContext } from "../../agents/ndrGraph/graph.js";
+import { InMemoryBrandRepository, type BrandRepository } from "../../repositories/BrandRepository.js";
 import type { Conversation, ConversationRepository, Message } from "../../repositories/ConversationRepository.js";
 import { type SecretBox, sha256 } from "../../utils/crypto.js";
+import { pickLanguage } from "../brand/BrandConfig.js";
 import { todayIst } from "../../utils/dates.js";
 import type { TmsClient } from "../tms/TmsClient.js";
 import type { NdrEvent } from "../tms/types.js";
@@ -26,6 +28,8 @@ export interface ConversationServiceDependencies {
   graph: NdrGraph;
   tmsFor: (apiKey: string) => TmsGateway;
   secrets: SecretBox;
+  /** Per-brand rules; defaults (everything allowed) when omitted. */
+  brands?: BrandRepository;
   now?: () => number;
   /** Called after every saved change. */
   onChange?: (conversationId: string) => void;
@@ -35,9 +39,11 @@ export class ConversationService {
   /** Serialises work per conversation so two messages cannot write twice. */
   private readonly queues = new Map<string, Promise<unknown>>();
   private readonly now: () => number;
+  private readonly brands: BrandRepository;
 
   constructor(private readonly deps: ConversationServiceDependencies) {
     this.now = deps.now ?? Date.now;
+    this.brands = deps.brands ?? new InMemoryBrandRepository();
   }
 
   /** Reads the shipment's NDR from the TMS and sends the opening message. */
@@ -61,8 +67,15 @@ export class ConversationService {
       return { id: conversation.id, messages: [] };
     }
 
+    const brand = await this.brands.get(ndr.brand);
+    conversation.language = pickLanguage(brand, conversation.language);
     const opening = render(
-      { key: "open", reason: ndr.reason_code, name: ndr.customer.name.split(" ")[0]!, brand: ndr.brand },
+      {
+        key: "open", reason: ndr.reason_code, name: ndr.customer.name.split(" ")[0]!, brand: ndr.brand,
+        tone: brand.tone,
+        canPrepay: brand.allowedActions.includes("prepaid"),
+        canFixAddress: brand.allowedActions.includes("address"),
+      },
       conversation.language,
     );
     await this.deps.graph.updateState(this.config(conversation.id), {
@@ -98,6 +111,7 @@ export class ConversationService {
         },
         tms: this.deps.tmsFor(this.deps.secrets.open(conversation.sealedTmsKey)),
         today: todayIst(this.now()),
+        brand: await this.brands.get(conversation.brand),
       };
       const result = (await this.deps.graph.invoke({ text }, this.config(id, run))) as AgentState;
       await this.record(conversation, result);

@@ -32,6 +32,8 @@ export interface DecisionContext {
   reasonCode: ReasonCode;
   today: string;
   city: string;
+  /** Changes the brand permits; all of them when omitted. */
+  allowedActions?: readonly string[];
   /** Result of the TMS check for a well-formed pincode in this message. */
   pincodeServiceable?: boolean;
 }
@@ -44,6 +46,9 @@ export interface Decision {
 
 const MAX_UNCLEAR = 2;
 const MAX_DAYS_AHEAD = 3;
+
+const allowed = (type: TmsAction["type"], context: DecisionContext): boolean =>
+  type === "opt_out" || (context.allowedActions?.includes(type) ?? true);
 
 /** Applies one understood message to the conversation. */
 export function decide(previous: Memory, heard: Understanding, context: DecisionContext): Decision {
@@ -75,6 +80,8 @@ export function decide(previous: Memory, heard: Understanding, context: Decision
       if (memory.proposal) {
         const action = memory.proposal;
         memory.proposal = undefined;
+        // The brand may have changed its rules since we asked.
+        if (!allowed(action.type, context)) return say({ key: "notAllowed" });
         return { memory, replies: [], execute: action };
       }
       return say(askNext(memory, context));
@@ -85,9 +92,9 @@ export function decide(previous: Memory, heard: Understanding, context: Decision
       memory.address = {};
       return say({ key: "whatInstead" });
     case "pay_online":
-      return propose(memory, { type: "prepaid" }, { key: "confirmPrepaid" });
+      return propose(memory, context, { type: "prepaid" }, { key: "confirmPrepaid" });
     case "cancel":
-      return propose(memory, { type: "rto", reason: "Customer does not want the parcel" }, { key: "confirmRto" });
+      return propose(memory, context, { type: "rto", reason: "Customer does not want the parcel" }, { key: "confirmRto" });
     case "provide_address":
       return handleAddress(memory, heard.address ?? {}, context);
     case "reschedule":
@@ -107,14 +114,15 @@ export function decide(previous: Memory, heard: Understanding, context: Decision
 /** The question that moves this kind of failure forward. */
 function askNext(memory: Memory, context: DecisionContext): Reply {
   if (memory.proposal) return { key: "yesOrNo" };
-  if (context.reasonCode === "ADDRESS_ISSUE" && !memory.date) return { key: "askAddress" };
-  if (context.reasonCode === "COD_NOT_READY" && !memory.date && !memory.slot) return { key: "askCod" };
+  if (context.reasonCode === "ADDRESS_ISSUE" && !memory.date && allowed("address", context)) return { key: "askAddress" };
+  if (context.reasonCode === "COD_NOT_READY" && !memory.date && !memory.slot && allowed("prepaid", context)) return { key: "askCod" };
   if (memory.date) return { key: "askSlot" };
   return { key: "askDate" };
 }
 
 /** Remembers an action and asks the customer to confirm it. */
-function propose(memory: Memory, action: TmsAction, question: Reply): Decision {
+function propose(memory: Memory, context: DecisionContext, action: TmsAction, question: Reply): Decision {
+  if (!allowed(action.type, context)) return { memory, replies: [{ key: "notAllowed" }] };
   memory.proposal = action;
   memory.status = "awaiting_customer";
   return { memory, replies: [question] };
@@ -142,7 +150,7 @@ function handleSchedule(memory: Memory, heard: Understanding, context: DecisionC
 
   if (!memory.date) return { memory, replies: [{ key: "askDate" }] };
   if (!memory.slot) return { memory, replies: [{ key: "askSlot" }] };
-  return propose(memory, { type: "reattempt", date: memory.date, slot: memory.slot }, {
+  return propose(memory, context, { type: "reattempt", date: memory.date, slot: memory.slot }, {
     key: "confirmSlot",
     date: memory.date,
     slot: memory.slot,
@@ -171,7 +179,7 @@ function handleAddress(memory: Memory, parts: AddressParts, context: DecisionCon
   const { line1, landmark, pincode } = memory.address;
   if (!line1) return reply({ key: "askHouse" });
   if (!pincode) return reply({ key: "askPincode" });
-  return propose(memory, { type: "address", address: { line1, landmark, city: context.city, pincode } }, {
+  return propose(memory, context, { type: "address", address: { line1, landmark, city: context.city, pincode } }, {
     key: "confirmAddress",
     address: [line1, landmark, pincode].filter(Boolean).join(", "),
   });

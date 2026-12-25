@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { token } from "./api";
 import Layout from "./components/Layout";
 import Attention from "./pages/Attention";
+import Brands from "./pages/Brands";
 import ConversationDetails from "./pages/ConversationDetails";
 import Conversations from "./pages/Conversations";
 import CustomerChat from "./pages/CustomerChat";
@@ -30,6 +31,7 @@ export default function App() {
         <Route path="conversations" element={<Conversations />} />
         <Route path="conversations/:id" element={<ConversationDetails />} />
         <Route path="attention" element={<Attention />} />
+        <Route path="brands" element={<Brands />} />
         <Route path="deliveries" element={<Deliveries />} />
         <Route path="shipments/:awb" element={<ShipmentDetails />} />
       </Route>

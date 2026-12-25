@@ -6,6 +6,7 @@
  */
 import { MemorySaver } from "@langchain/langgraph";
 import { buildNdrGraph } from "../../src/agents/ndrGraph/graph.js";
+import { InMemoryBrandRepository } from "../../src/repositories/BrandRepository.js";
 import { InMemoryConversationRepository } from "../../src/repositories/InMemoryConversationRepository.js";
 import { ConversationService, type TmsGateway } from "../../src/services/conversation/ConversationService.js";
 import type { NdrEvent, ReasonCode, Shipment } from "../../src/services/tms/types.js";
@@ -67,12 +68,14 @@ export function fakeNdr(reason: ReasonCode, language: string | null = null, city
 /** A service wired to a fake TMS; defaults to rules-only understanding. */
 export function buildAgent(tms: FakeTms, interpreter: Interpreter = new HybridInterpreter()) {
   const repository = new InMemoryConversationRepository();
+  const brands = new InMemoryBrandRepository();
   const service = new ConversationService({
     repository,
+    brands,
     graph: buildNdrGraph(interpreter, new MemorySaver()),
     tmsFor: () => tms,
     secrets: new SecretBox("test"),
     now: () => TEST_NOW,
   });
-  return { service, repository };
+  return { service, repository, brands };
 }

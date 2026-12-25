@@ -64,6 +64,18 @@ describe("conversation agent", () => {
     expect(replies[1]![0]).toMatch(/[\u0B80-\u0BFF]/);
   });
 
+  it("follows the brand's tone, languages and allowed actions", async () => {
+    const tms = new FakeTms(fakeNdr("COD_NOT_READY", "ta"));
+    const { service, brands } = buildAgent(tms);
+    await brands.save({ brand: "Plum", tone: "formal", allowedActions: ["reattempt"], languages: ["en"], voiceEnabled: false });
+    const { id, messages } = await service.start("AWB1", "key");
+    expect(messages[0]).toMatch(/^Dear Asha/);
+    expect(messages[0]).not.toContain("online");
+    expect((await service.receive(id, "I will pay online"))[0]).toContain("isn't available");
+    await service.receive(id, "yes");
+    expect(tms.writes).toHaveLength(0);
+  });
+
   it("tells abuse apart from an opt-out", () => {
     expect(isOptOut("STOP.")).toBe(true);
     expect(isOptOut("stop wasting my time")).toBe(false);
