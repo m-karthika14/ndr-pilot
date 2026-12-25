@@ -44,7 +44,7 @@ export function MetricTiles({ metrics }: { metrics: Metrics }) {
     ["Resolved", metrics.resolved],
     ["Rescued", metrics.rescued],
     ["Rescued %", `${metrics.rescuedPercent}%`],
-    ["Median time to resolve", metrics.medianMinutesToResolve === null ? "—" : `${metrics.medianMinutesToResolve} min`],
+    ["Median time to resolve", metrics.medianMinutesToResolve === null ? "—" : metrics.medianMinutesToResolve < 1 ? "< 1 min" : `${metrics.medianMinutesToResolve} min`],
     ["Awaiting reply", metrics.pending],
     ["Needs a human", metrics.handoffs],
     ["Returns", metrics.returns],
