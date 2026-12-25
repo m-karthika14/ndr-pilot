@@ -46,6 +46,6 @@ The pilot pack is not committed. To use it, unzip `ndr_events.jsonl` and
 
 ## AI usage log
 
-- 25 Dec: Claude Code: planning review, sandbox probing, TMS integration module and tests.
-- 25 Dec: Claude Code: conversation agent, evaluation hooks and eval harness.
-- 25 Dec: Claude Code: automatic outreach, operations console and deployment setup.
+- 25 Dec: AI coding assistant: planning review, sandbox probing, TMS integration module and tests.
+- 25 Dec: AI coding assistant: conversation agent, evaluation hooks and eval harness.
+- 25 Dec: AI coding assistant: automatic outreach, operations console and deployment setup.
