@@ -84,3 +84,15 @@ export function ViewButton({ to, awb }: { to: string; awb: string }) {
 }
 
 export const field = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm";
+
+/** An on/off control; the name is struck through when off. */
+export function Switch({ on, name, onChange }: { on: boolean; name: string; onChange: () => void }) {
+  return (
+    <button role="switch" aria-checked={on} onClick={onChange} className="flex items-center gap-2 text-sm">
+      <span aria-hidden className={`flex h-5 w-9 rounded-full p-0.5 transition ${on ? "bg-emerald-600" : "bg-slate-300"}`}>
+        <span className={`size-4 rounded-full bg-white shadow transition-transform ${on ? "translate-x-4" : ""}`} />
+      </span>
+      <span className={on ? "" : "text-slate-400 line-through"}>{name}</span>
+    </button>
+  );
+}

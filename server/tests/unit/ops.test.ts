@@ -56,6 +56,8 @@ describe("ops API", () => {
     await service.receive(id, "yes");
     expect(tms.writes).toHaveLength(1);
     expect((await call("/metrics", undefined, token)).body).toMatchObject({ contacted: 1, rescued: 1, rescuedPercent: 100, byBrand: [{ key: "Plum", total: 1, rescued: 1 }] });
+    // A brand filter narrows the other charts but not the brand chart itself.
+    expect((await call("/explore?brand=Nobody", undefined, token)).body).toMatchObject({ total: 0, byStatus: [], byBrand: [{ key: "Plum" }] });
     server.close();
   });
 });

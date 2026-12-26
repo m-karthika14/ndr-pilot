@@ -16,6 +16,7 @@ import { BRAND_ACTIONS, BRANDS, LANGUAGE_CODES, TONES } from "../services/brand/
 import { NotFoundError, type ConversationService } from "../services/conversation/ConversationService.js";
 import type { OperatorAuth } from "../services/ops/auth.js";
 import { computeCost, type CostSettings } from "../services/ops/cost.js";
+import { DIMENSIONS, explore, type Filters } from "../services/ops/explore.js";
 import { computeMetrics } from "../services/ops/metrics.js";
 import { toDetail, toSummary } from "../services/ops/views.js";
 import { labRoutes } from "./labRoutes.js";
@@ -111,6 +112,15 @@ export function opsRoutes({ auth, conversations, repository, events, chat, costs
   router.post("/brands", async (req, res) => {
     await brands.save(brandBody.parse(req.body));
     res.json({ ok: true });
+  });
+
+  router.get("/explore", async (req, res) => {
+    const filters: Filters = {};
+    for (const dimension of DIMENSIONS) {
+      const value = req.query[dimension];
+      if (typeof value === "string" && value) filters[dimension] = value;
+    }
+    res.json(explore(await repository.list(), filters));
   });
 
   router.get("/metrics", async (_req, res) => {

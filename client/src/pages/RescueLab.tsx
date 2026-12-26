@@ -6,15 +6,14 @@
  */
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { field, label, LANGUAGES, Page, StatusBadge } from "../components/ui";
+import { CasePicker, Conditions } from "../components/LabSetup";
+import { field, label, Page, StatusBadge } from "../components/ui";
 import { useLive } from "../hooks";
 import { FAILURE_NAMES, PRESETS, WRITE_RESULTS, type LabCase, type LabResult, type Scenario } from "../labPresets";
 
 const BOX = "block text-xs font-medium text-slate-600";
 const NODES = ["understand", "checkPincode", "decideNext", "act", "respond"];
 const NODE_NAMES = ["Understand", "Pincode", "Decide", "Act", "Reply"];
-const ACTIONS: Record<string, string> = { reattempt: "Re-attempt", address: "Address change", prepaid: "Prepaid", rto: "Return" };
-const REASONS = ["CUSTOMER_NOT_REACHABLE", "ADDRESS_ISSUE", "FUTURE_DELIVERY_REQUESTED", "CUSTOMER_REFUSED", "COD_NOT_READY"];
 
 /** The next seven days in India, as YYYY-MM-DD with a weekday label. */
 function days() {
@@ -94,56 +93,15 @@ export default function RescueLab() {
         no customer is messaged and no AI model is called.
       </p>
 
-      <section className="mb-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <h2 className="text-sm font-semibold">1. Pick a failed delivery</h2>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <select value={reason} onChange={(e) => { setReason(e.target.value); setPicked(undefined); setResults(undefined); }} aria-label="Failure reason" className={field}>
-            <option value="">Any reason</option>
-            {REASONS.map((code) => <option key={code} value={code}>{label(code)}</option>)}
-          </select>
-          <input value={search} onChange={(e) => { setSearch(e.target.value); setPicked(undefined); setResults(undefined); }} placeholder="Or type a shipment ID" aria-label="Shipment ID" className={field} />
-          <select value={current?.awb ?? ""} onChange={(e) => pick(cases!.data.find((item) => item.awb === e.target.value)!)} aria-label="Shipment" className={`${field} min-w-64 flex-1`}>
-            {cases?.data.map((item) => <option key={item.awb} value={item.awb}>{item.awb} · {item.brand} · {item.customer}, {item.city}</option>)}
-          </select>
-        </div>
-        {current ? (
-          <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
-            {[
-              ["Reason", label(current.reasonCode)],
-              ["Courier said", current.courierRemark || "No remark"],
-              ["Attempt", current.attemptNo],
-              ["Payment", `${current.paymentMode}${current.codAmount ? ` ₹${current.codAmount}` : ""}`],
-              ["Language", current.language ? (LANGUAGES[current.language] ?? current.language) : "Not set"],
-              ["At stake if returned", "₹150 to ₹200"],
-            ].map(([name, value]) => (
-              <div key={name}><dt className="text-xs text-slate-500">{name}</dt><dd className="mt-1 font-medium">{value}</dd></div>
-            ))}
-          </dl>
-        ) : <p className="mt-3 text-sm text-slate-500">No failed delivery matches.</p>}
-      </section>
+      <CasePicker reason={reason} search={search} cases={cases?.data} current={current}
+        onReason={(code) => { setReason(code); setPicked(undefined); setResults(undefined); }}
+        onSearch={(text) => { setSearch(text); setPicked(undefined); setResults(undefined); }}
+        onPick={(awb) => pick(cases!.data.find((item) => item.awb === awb)!)} />
 
-      <section className="mb-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <h2 className="text-sm font-semibold">2. Change the conditions</h2>
-        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
-          <label className="flex items-center gap-2">Pretend today is
-            <select value={today} onChange={(e) => { setToday(e.target.value); setResults(undefined); }} className={field}>
-              {dates.map((day) => <option key={day.value} value={day.value}>{day.name}</option>)}
-            </select>
-          </label>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={serviceable} onChange={(e) => { setServiceable(e.target.checked); setResults(undefined); }} />
-            New pincode is served
-          </label>
-          <span className="text-slate-500">Allowed:</span>
-          {Object.entries(ACTIONS).map(([action, name]) => (
-            <label key={action} className="flex items-center gap-1.5">
-              <input type="checkbox" checked={!blocked.includes(action)}
-                onChange={() => { setBlocked((all) => (all.includes(action) ? all.filter((a) => a !== action) : [...all, action])); setResults(undefined); }} />
-              {name}
-            </label>
-          ))}
-        </div>
-      </section>
+      <Conditions dates={dates} today={today} serviceable={serviceable} blocked={blocked}
+        onDay={(day) => { setToday(day); setResults(undefined); }}
+        onServiceable={(on) => { setServiceable(on); setResults(undefined); }}
+        onToggle={(action) => { setBlocked((all) => (all.includes(action) ? all.filter((a) => a !== action) : [...all, action])); setResults(undefined); }} />
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">3. Script three futures</h2>

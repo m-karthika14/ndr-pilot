@@ -26,7 +26,7 @@ export default function Layout() {
 
   return (
     <div className="min-h-dvh md:flex">
-      <aside className="flex shrink-0 flex-col bg-slate-900 text-slate-300 md:sticky md:top-0 md:h-dvh md:w-60">
+      <aside className="flex shrink-0 flex-col print:hidden bg-slate-900 text-slate-300 md:sticky md:top-0 md:h-dvh md:w-60">
         <div className="px-5 py-4">
           <p className="font-semibold text-white">NDR Pilot</p>
           <p className="text-xs text-slate-400">Delivery recovery console</p>
