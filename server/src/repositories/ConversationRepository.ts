@@ -6,6 +6,7 @@
  * implemented by `InMemoryConversationRepository` and `MongoConversationRepository`.
  */
 import type { ConversationStatus } from "../services/recovery/engine.js";
+import type { TmsAction } from "../services/tms/actions.js";
 import type { ReasonCode } from "../services/tms/types.js";
 import type { Language } from "../services/understanding/types.js";
 
@@ -50,6 +51,8 @@ export interface Conversation {
   createdAt: string;
   updatedAt: string;
   resolvedAt?: string;
+  /** A confirmed change the TMS never acknowledged, waiting for a limited retry. */
+  pendingWrite?: { action: TmsAction; actionId: string; retries: number; nextAt: string };
   messages: Message[];
   timeline: TimelineEvent[];
 }

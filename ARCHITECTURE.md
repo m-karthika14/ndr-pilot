@@ -181,6 +181,13 @@ methods.
 - Without `MONGODB_URI` data is lost on restart.
 - The write service reads before writing: one extra request against the limit, in exchange for not double-booking.
 
+## Unconfirmed changes
+
+If every write attempt fails, the change is stored on the conversation and retried
+by `ReminderService` at most 3 times, 5 minutes apart, with the same idempotency
+key and a read of the shipment first. A new instruction from the customer, a human
+takeover, a passed date or a changed brand rule cancels it.
+
 ## Rescue Lab (simulation)
 
 ```mermaid

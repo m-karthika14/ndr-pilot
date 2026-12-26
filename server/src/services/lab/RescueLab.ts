@@ -81,6 +81,7 @@ function explain(node: string, update: Partial<AgentState>): string {
 function traced(graph: NdrGraph, steps: LabStep[]): NdrGraph {
   return {
     updateState: graph.updateState.bind(graph),
+    getState: graph.getState.bind(graph),
     async invoke(input: Parameters<NdrGraph["invoke"]>[0], config: NonNullable<Parameters<NdrGraph["invoke"]>[1]>) {
       for await (const chunk of await graph.stream(input, { ...config, streamMode: "updates" })) {
         for (const [node, update] of Object.entries(chunk)) {

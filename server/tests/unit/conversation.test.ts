@@ -1,12 +1,13 @@
 /** @file End-to-end tests of the agent: real service and graph, fake TMS. */
 import { describe, expect, it } from "vitest";
+import { TmsUnavailableError } from "../../src/services/tms/errors.js";
 import { ReminderService } from "../../src/services/conversation/ReminderService.js";
 import { isOptOut, understandByRules } from "../../src/services/understanding/rules.js";
 import { maskPii } from "../../src/services/safety/pii.js";
 import { buildAgent, TEST_NOW, FakeTms, fakeNdr } from "../helpers/agentHarness.js";
 
-async function chat(tms: FakeTms, turns: string[]) {
-  const agent = buildAgent(tms);
+async function chat(tms: FakeTms, turns: string[], now?: () => number) {
+  const agent = buildAgent(tms, undefined, now);
   const { id, messages } = await agent.service.start("AWB1", "key");
   const replies: string[][] = [messages];
   for (const turn of turns) replies.push(await agent.service.receive(id, turn));
@@ -163,6 +164,50 @@ describe("conversation agent", () => {
     expect(insists.replies[2]![0]).toContain("return");
     const unsure = await chat(new FakeTms(fakeNdr("ADDRESS_ISSUE")), ["I never ordered this", "hmm qwerty"]);
     expect(unsure.conversation.status).toBe("handoff");
+  });
+
+  /** A conversation whose booking the TMS never acknowledged. */
+  async function unconfirmed() {
+    const tms = new FakeTms(fakeNdr("CUSTOMER_REFUSED"));
+    const realWrite = tms.write.bind(tms);
+    let writes = 0;
+    tms.write = async () => {
+      writes++;
+      throw new TmsUnavailableError("down");
+    };
+    let clock = TEST_NOW;
+    const agent = await chat(tms, ["tomorrow evening", "yes"], () => clock);
+    const later = () => { clock += 10 * 60_000; return agent.service.retryWrite(agent.id); };
+    const read = async () => (await agent.repository.get(agent.id))!;
+    return { ...agent, tms, later, read, heal: () => { tms.write = realWrite; }, writes: () => writes };
+  }
+
+  it("retries an unconfirmed booking and tells the customer once it is saved", async () => {
+    const { later, read, heal, service, id, tms } = await unconfirmed();
+    await service.retryWrite(id); // not due yet
+    heal();
+    await later();
+    await later();
+    const done = await read();
+    expect(tms.writes.map((w) => w.operation)).toEqual(["reattempt"]);
+    expect(done.status).toBe("resolved");
+    expect(done.messages.at(-1)!.text).toContain("booked");
+  });
+
+  it("gives up after three retries", async () => {
+    const { later, read, writes } = await unconfirmed();
+    for (let i = 0; i < 6; i++) await later();
+    expect(writes()).toBe(4); // the first attempt and three retries
+    expect((await read()).status).toBe("handoff");
+  });
+
+  it.each(["STOP", "no, cancel it"])("does not retry after the customer says %s", async (text) => {
+    const { later, read, heal, service, id, tms } = await unconfirmed();
+    heal();
+    await service.receive(id, text);
+    await later();
+    expect(tms.writes.map((w) => w.operation)).not.toContain("reattempt");
+    expect((await read()).pendingWrite).toBeUndefined();
   });
 
   it("follows the brand's tone, languages and allowed actions", async () => {

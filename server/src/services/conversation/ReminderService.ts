@@ -4,7 +4,7 @@
  * State is in the database, so a restart does not lose or repeat reminders.
  *
  * Connected to: started by `server.ts`; calls `ConversationService.followUp`
- * and `closeIfAbandoned`.
+ * `closeIfAbandoned` and `retryWrite`.
  */
 import type { ConversationRepository } from "../../repositories/ConversationRepository.js";
 import type { ConversationService } from "./ConversationService.js";
@@ -14,7 +14,7 @@ export class ReminderService {
 
   constructor(
     private readonly repository: ConversationRepository,
-    private readonly conversations: Pick<ConversationService, "followUp" | "closeIfAbandoned">,
+    private readonly conversations: Pick<ConversationService, "followUp" | "closeIfAbandoned" | "retryWrite">,
     private readonly quietMs: number,
     private readonly now: () => number = Date.now,
     private readonly closeMs = 24 * 60 * 60_000,
@@ -31,6 +31,10 @@ export class ReminderService {
   /** Follows up on every conversation whose last message is old and unanswered. */
   async sweep(): Promise<void> {
     for (const conversation of await this.repository.list()) {
+      if (conversation.pendingWrite && Date.parse(conversation.pendingWrite.nextAt) <= this.now()) {
+        await this.conversations.retryWrite(conversation.id);
+        continue;
+      }
       const last = conversation.messages.at(-1);
       if (!last || last.from === "customer") continue;
       const silentMs = this.now() - Date.parse(last.at);

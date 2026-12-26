@@ -157,7 +157,7 @@ export function buildNdrGraph(interpreter: Interpreter, checkpointer: BaseCheckp
 export type NdrGraph = ReturnType<typeof buildNdrGraph>;
 
 /** The confirmation sent after a successful write. */
-function successReply(action: TmsAction, outcome: ActionOutcome): Reply {
+export function successReply(action: TmsAction, outcome: ActionOutcome): Reply {
   switch (action.type) {
     case "reattempt":
       return { key: "doneReattempt", date: action.date, slot: action.slot };

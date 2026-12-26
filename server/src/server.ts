@@ -76,6 +76,7 @@ const conversations = new ConversationService({
   secrets: new SecretBox(secret),
   onChange: notify,
   brands,
+  retryDelayMs: config.WRITE_RETRY_AFTER_SECONDS * 1000,
 });
 const chat = new ChatService(conversationRepository, ndrRepository, conversations, config.TMS_API_KEY);
 new ReminderService(

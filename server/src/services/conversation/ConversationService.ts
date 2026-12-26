@@ -6,17 +6,19 @@
  * graph from `agents/ndrGraph`; stores through `ConversationRepository`.
  */
 import { randomUUID } from "node:crypto";
-import type { NdrGraph, AgentState, RunContext } from "../../agents/ndrGraph/graph.js";
+import { successReply, type NdrGraph, type AgentState, type RunContext } from "../../agents/ndrGraph/graph.js";
 import { InMemoryBrandRepository, type BrandRepository } from "../../repositories/BrandRepository.js";
 import type { Conversation, ConversationRepository, Message } from "../../repositories/ConversationRepository.js";
 import { type SecretBox, sha256 } from "../../utils/crypto.js";
 import { pickLanguage } from "../brand/BrandConfig.js";
 import { todayIst } from "../../utils/dates.js";
+import { TmsActionService, type ActionOutcome } from "../tms/TmsActionService.js";
 import type { TmsClient } from "../tms/TmsClient.js";
+import type { TmsAction } from "../tms/actions.js";
 import type { NdrEvent } from "../tms/types.js";
 import { describe } from "../understanding/describe.js";
 import { understandByRules } from "../understanding/rules.js";
-import type { Language } from "../understanding/types.js";
+import type { Intent, Language } from "../understanding/types.js";
 import { render, type Reply } from "./templates.js";
 
 export type TmsGateway = Pick<TmsClient, "getNdrByAwb" | "getShipment" | "write" | "checkPincode">;
@@ -24,6 +26,15 @@ export type TmsGateway = Pick<TmsClient, "getNdrByAwb" | "getShipment" | "write"
 export class NotFoundError extends Error {}
 /** The request is valid but not allowed in the conversation's current state. */
 export class ConflictError extends Error {}
+
+/** Background retries for an unacknowledged change, then it is left to the team. */
+export const MAX_WRITE_RETRIES = 3;
+
+/** Replies that may mean the customer has changed their mind. */
+const CHANGES_MIND: Intent[] = [
+  "deny", "reschedule", "provide_address", "pay_online", "cancel", "not_ordered",
+  "family_ordered", "no_need", "abusive", "opt_out",
+];
 
 export interface ConversationServiceDependencies {
   repository: ConversationRepository;
@@ -33,6 +44,8 @@ export interface ConversationServiceDependencies {
   /** Per-brand rules; defaults (everything allowed) when omitted. */
   brands?: BrandRepository;
   now?: () => number;
+  /** Wait between background retries of an unacknowledged change. */
+  retryDelayMs?: number;
   /** Called after every saved change. */
   onChange?: (conversationId: string) => void;
 }
@@ -140,6 +153,7 @@ export class ConversationService {
     return this.serially(id, async () => {
       const conversation = await this.load(id);
       conversation.humanTakeover = on;
+      if (on) this.cancelRetry(conversation, "a person took over");
       conversation.updatedAt = this.timestamp();
       this.log(conversation, on ? "operator_took_over" : "operator_released");
       await this.persist(conversation);
@@ -251,6 +265,69 @@ export class ConversationService {
     });
   }
 
+  /**
+   * Tries an unacknowledged change again, at most `MAX_WRITE_RETRIES` times. The
+   * same action id is reused and the shipment is read first, so it cannot be
+   * applied twice. The customer is told only once the TMS confirms it.
+   */
+  retryWrite(id: string): Promise<void> {
+    return this.serially(id, async () => {
+      const conversation = await this.load(id);
+      const pending = conversation.pendingWrite;
+      if (!pending || Date.parse(pending.nextAt) > this.now()) return;
+      const { action } = pending;
+
+      const brand = await this.brands.get(conversation.brand);
+      const stale = action.type === "reattempt" && action.date < todayIst(this.now());
+      const forbidden = action.type !== "opt_out" && !brand.allowedActions.includes(action.type);
+      if (stale || forbidden) {
+        this.cancelRetry(conversation, stale ? "the date has passed" : "the brand no longer allows it");
+        await this.persist(conversation);
+        return;
+      }
+
+      const tms = this.deps.tmsFor(this.deps.secrets.open(conversation.sealedTmsKey));
+      const outcome = await new TmsActionService(tms).execute(conversation.awb, pending.actionId, action);
+      pending.retries += 1;
+      this.log(conversation, `tms_${action.type}`, `${outcome.status}, retry ${pending.retries} of ${MAX_WRITE_RETRIES}`);
+      conversation.updatedAt = this.timestamp();
+
+      if (outcome.status === "applied" || outcome.status === "already_applied") {
+        delete conversation.pendingWrite;
+        if (action.type !== "opt_out") await this.completeAfterRetry(conversation, action, outcome);
+      } else if (outcome.status === "rejected" || pending.retries >= MAX_WRITE_RETRIES) {
+        delete conversation.pendingWrite;
+        this.log(conversation, "retry_gave_up", "left to the team");
+      } else {
+        pending.nextAt = this.retryAt();
+      }
+      await this.persist(conversation);
+    });
+  }
+
+  /** Marks the conversation resolved and tells the customer. */
+  private async completeAfterRetry(conversation: Conversation, action: TmsAction, outcome: ActionOutcome): Promise<void> {
+    conversation.status = "resolved";
+    conversation.outcome = action.type;
+    conversation.resolvedAt ??= this.timestamp();
+    // Keep the agent's memory in step, so a later "yes" does not reopen anything.
+    const config = this.config(conversation.id);
+    const { memory } = (await this.deps.graph.getState(config)).values as AgentState;
+    await this.deps.graph.updateState(config, { memory: { ...memory, status: "resolved", proposal: undefined } });
+    const reply = successReply(action, outcome);
+    this.addMessage(conversation, "agent", render(reply, conversation.language), undefined, render(reply, "en"));
+  }
+
+  private cancelRetry(conversation: Conversation, why: string): void {
+    if (!conversation.pendingWrite) return;
+    delete conversation.pendingWrite;
+    this.log(conversation, "retry_cancelled", why);
+  }
+
+  private retryAt(): string {
+    return new Date(this.now() + (this.deps.retryDelayMs ?? 5 * 60_000)).toISOString();
+  }
+
   /** Copies the result of one agent run onto the conversation record. */
   private async record(conversation: Conversation, result: AgentState, channel?: "voice"): Promise<void> {
     conversation.language = result.language;
@@ -259,8 +336,17 @@ export class ConversationService {
     conversation.messages.at(-1)!.english = describe(result.heard);
     this.log(conversation, "understood", result.heard.intent);
 
+    // An opt-out is always worth finishing; anything else yields to a change of mind.
+    if (conversation.pendingWrite?.action.type !== "opt_out" && (result.performed || CHANGES_MIND.includes(result.heard.intent))) {
+      this.cancelRetry(conversation, "customer sent something new");
+    }
+
     if (result.performed) {
       const { action, outcome } = result.performed;
+      if (outcome === "unconfirmed") {
+        conversation.pendingWrite = { action, actionId: `${conversation.id}-${result.actionCount}`, retries: 0, nextAt: this.retryAt() };
+        this.log(conversation, "retry_scheduled", action.type);
+      }
       this.log(conversation, `tms_${action.type}`, outcome);
       // An opt-out must not erase an earlier rescue from the metrics.
       const succeeded = outcome === "applied" || outcome === "already_applied";

@@ -66,7 +66,7 @@ export function fakeNdr(reason: ReasonCode, language: string | null = null, city
 }
 
 /** A service wired to a fake TMS; defaults to rules-only understanding. */
-export function buildAgent(tms: FakeTms, interpreter: Interpreter = new HybridInterpreter()) {
+export function buildAgent(tms: FakeTms, interpreter: Interpreter = new HybridInterpreter(), now = () => TEST_NOW) {
   const repository = new InMemoryConversationRepository();
   const brands = new InMemoryBrandRepository();
   const service = new ConversationService({
@@ -75,7 +75,7 @@ export function buildAgent(tms: FakeTms, interpreter: Interpreter = new HybridIn
     graph: buildNdrGraph(interpreter, new MemorySaver()),
     tmsFor: () => tms,
     secrets: new SecretBox("test"),
-    now: () => TEST_NOW,
+    now,
   });
   return { service, repository, brands };
 }
