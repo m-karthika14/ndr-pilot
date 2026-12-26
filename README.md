@@ -11,7 +11,7 @@ system (TMS), and shows the whole story to the operations team.
 |---|---|
 | Live app | https://ndr-pilot.onrender.com |
 | Operations console | https://ndr-pilot.onrender.com/ops |
-| Test login | password `ndrpilot-demo` (unless `OPS_PASSWORD` is set) |
+| Test login | password `ndrpilot-demo` |
 | Health check | https://ndr-pilot.onrender.com/api/health |
 | Docs | [Discovery note](docs/discovery.md) · [Architecture and data model](ARCHITECTURE.md) |
 
