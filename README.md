@@ -14,6 +14,7 @@ AI-assisted recovery of failed deliveries (Dellivery NDR rescue).
 | Conversation agent in English, Hinglish, Hindi, Tamil | Built, run against the sandbox |
 | Evaluation hooks (`/api/eval/...`) | Built, run locally |
 | Rescue Lab (console tab) | Dry-run a real failed delivery three ways against a simulated TMS, including lost responses and outages. Rules only, so no model cost |
+| "I didn't order this" | Asks once whether someone at home ordered it; returns the parcel only on a yes, per the client's rule |
 | Reminder, STOP, PII masking, timeline | Built, tested |
 | "No need" | Asks whether to stop messaging before opting out. Abuse with a clear request to stop opts out at once |
 | No reply for 24 hours | Chat closed as "no response"; the parcel is not marked for return |

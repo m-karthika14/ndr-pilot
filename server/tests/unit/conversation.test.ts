@@ -138,6 +138,33 @@ describe("conversation agent", () => {
     ["no need to call, deliver tomorrow", "reschedule"],
   ])("reads %s as %s", (text, intent) => expect(understandByRules(text).intent).toBe(intent));
 
+  it.each(["I didn't order this", "i didnt oder this", "मैंने यह ऑर्डर नहीं किया", "நான் இதை ஆர்டர் செய்யவில்லை"])(
+    "checks who ordered before offering a return: %s",
+    async (text) => {
+      const tms = new FakeTms(fakeNdr("ADDRESS_ISSUE"));
+      const { service, id, replies } = await chat(tms, [text]);
+      expect(replies[1]![0]).toMatch(/home|घर|வீட்டில்/);
+      expect(tms.writes).toHaveLength(0);
+      await service.receive(id, "yes");
+      expect(tms.writes.map((w) => w.operation)).toEqual(["rto"]);
+    },
+  );
+
+  it.each([["My brother ordered it"], ["no"]])("keeps the parcel when someone at home ordered it: %s", async (answer) => {
+    const tms = new FakeTms(fakeNdr("ADDRESS_ISSUE"));
+    const { replies, service, id } = await chat(tms, ["I didn't order this", answer]);
+    expect(replies[2]![0]).toContain("receive");
+    await service.receive(id, "yes");
+    expect(tms.writes).toHaveLength(0);
+  });
+
+  it("asks to confirm when the customer insists, and hands over when unsure", async () => {
+    const insists = await chat(new FakeTms(fakeNdr("ADDRESS_ISSUE")), ["I never ordered this", "No, nobody ordered it"]);
+    expect(insists.replies[2]![0]).toContain("return");
+    const unsure = await chat(new FakeTms(fakeNdr("ADDRESS_ISSUE")), ["I never ordered this", "hmm qwerty"]);
+    expect(unsure.conversation.status).toBe("handoff");
+  });
+
   it("follows the brand's tone, languages and allowed actions", async () => {
     const tms = new FakeTms(fakeNdr("COD_NOT_READY", "ta"));
     const { service, brands } = buildAgent(tms);

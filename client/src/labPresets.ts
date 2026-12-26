@@ -56,6 +56,8 @@ export const PRESETS = [
   { name: "Says yes twice", script: "today evening\nyes\nyes" },
   { name: "Wants to pay online", script: "I will pay online\nyes" },
   { name: "Refuses the parcel", script: "I don't want it\nyes" },
+  { name: "Never ordered it", script: "I didn't order this\nyes" },
+  { name: "Brother ordered it", script: "I didn't order this\nmy brother ordered it\ntoday evening\nyes" },
   { name: "Corrects the address", script: "Flat 302, Shanti Apartments, MG Road, near SBI ATM, pincode 560038\nyes" },
   { name: "Says “no need”", script: "no need\nno\ntoday evening\nyes" },
   { name: "Asks for a discount", script: "give me a discount\ntoday evening\nyes" },

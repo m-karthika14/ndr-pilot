@@ -20,7 +20,9 @@ Return only JSON: {"intent": string, "dayOffset": number|null, "slot": "morning"
 intent is one of: ${INTENTS.join(", ")}.
 - reschedule: wants the parcel, gives or implies when. dayOffset = days from today (today 0, tomorrow 1, day after 2).
 - confirm / deny: answers yes or no to our last question.
-- cancel: does not want the parcel or says they never ordered it.
+- cancel: does not want the parcel.
+- not_ordered: says they, or anyone, never ordered it (even with spelling mistakes).
+- family_ordered: says a family member or someone at home ordered it.
 - ask_discount: asks for a discount, refund or free delivery.
 - opt_out: asks us to stop messaging.
 - no_need: says only that there is no need, without saying of what.

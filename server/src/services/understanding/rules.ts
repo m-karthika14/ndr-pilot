@@ -26,6 +26,14 @@ function demandsStop(text: string): boolean {
   return /(message|msg|sms|call)\w*\s+(band|mat)\b|(मैसेज|संदेश|कॉल).{0,12}(बंद|मत)|(செய்தி|மெசேஜ்|அழைப்ப).{0,20}(நிறுத்த|வேண்டாம்)/.test(lower);
 }
 
+/** "I never ordered this", including the common "oder" misspelling. */
+const NOT_ORDERED =
+  /\b(never|not|did ?n[o']?t|have ?n[o']?t|nobody|no ?one)\s+(even\s+)?(order(ed)?|oder(ed)?)\b|\border\s+(hi\s+)?(nahi|nahin)\s+(kiya|diya|ki)\b|\bkisi ne (order )?(nahi|nahin)\b|ऑर्डर (ही )?नहीं (किया|दिया)|ऑर्डर नहीं मंगवाया|ஆர்டர் (செய்யவில்லை|பண்ணல)/i;
+
+/** "My brother ordered it": the parcel is recognised after all. */
+const FAMILY_ORDERED =
+  /\b(mother|mom|mum|father|dad|brother|sister|wife|husband|son|daughter|family|friend|roommate)\b.{0,20}\b(ordered|placed|did)\b|\b(mummy|papa|bhai|bhaiya|behen|didi|biwi|pati|beta|beti) ne\b|(मम्मी|पापा|भाई|बहन|पत्नी|पति|बेटे|बेटी) ने|(அம்மா|அப்பா|அண்ணன்|தம்பி|அக்கா|தங்கை|மனைவி|கணவர்).{0,30}(ஆர்டர்|செய்தார்)/i;
+
 /** Latin words need word boundaries; Devanagari and Tamil are matched as substrings. */
 const has = (text: string, latin: RegExp, native: string[] = []): boolean =>
   latin.test(text) || native.some((word) => text.includes(word));
@@ -89,6 +97,8 @@ export function understandByRules(text: string): Understanding {
     return just(demandsStop(text) ? "opt_out" : "abusive");
   }
   if (NO_NEED.test(wholeMessage(text))) return just("no_need");
+  if (NOT_ORDERED.test(text)) return just("not_ordered");
+  if (FAMILY_ORDERED.test(text)) return just("family_ordered");
   if (has(text, /\b(discount|refund|cashback|compensation|free delivery|\d+\s*% off)\b/i, ["छूट", "रिफंड", "தள்ளுபடி", "பணத்தைத் திருப்ப"]))
     return just("ask_discount");
 
@@ -96,8 +106,8 @@ export function understandByRules(text: string): Understanding {
   if (address?.line1 || address?.pincode || findPincode(text)) return { intent: "provide_address", address };
 
   if (has(text, /\b(online|prepaid|upi|pay now|card se|gpay|phonepe|paytm)\b/i, ["ऑनलाइन", "ஆன்லைன"])) return just("pay_online");
-  if (has(text, /\b(cancel|never ordered|did ?n[o']?t order|not ordered|don'?t want|do not want|nahi chahiye|nahin chahiye|return (it|kar)|wapas (le|bhej)|order nahi (kiya|diya))/i,
-      ["नहीं चाहिए", "वापस", "रद्द", "ऑर्डर नहीं", "வேண்டாம்", "திருப்பி", "ஆர்டர் செய்யவில்லை", "ரத்து"])) return just("cancel");
+  if (has(text, /\b(cancel|don'?t want|do not want|nahi chahiye|nahin chahiye|return (it|kar)|wapas (le|bhej))/i,
+      ["नहीं चाहिए", "वापस", "रद्द", "வேண்டாம்", "திருப்பி", "ரத்து"])) return just("cancel");
   if (has(text, /\b(match|cricket|score|weather|movie|election|joke)\b/i, ["मैच", "क्रिकेट", "மேட்ச்", "கிரிக்கெட்"])) return just("off_topic");
 
   const slot = findSlot(text);

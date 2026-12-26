@@ -26,6 +26,8 @@ export interface Memory {
   unclearCount: number;
   /** We asked whether to stop messaging and are waiting for yes or no. */
   askingStop?: boolean;
+  /** The customer says they did not order; we have asked once to check. */
+  disputed?: boolean;
 }
 
 export const initialMemory = (): Memory => ({ status: "awaiting_customer", address: {}, unclearCount: 0 });
@@ -72,6 +74,23 @@ export function decide(previous: Memory, heard: Understanding, context: Decision
   }
   if (memory.status === "resolved" && !memory.proposal && chatter) return say({ key: "allSet" });
 
+  // The answer to "did someone at home order it?".
+  if (memory.disputed) {
+    if (heard.intent === "deny") {
+      memory.disputed = false;
+      memory.proposal = undefined;
+      return say({ key: "askWanted" });
+    }
+    if (heard.intent === "unclear") {
+      // "I don't know": do not force a decision.
+      memory.disputed = false;
+      memory.proposal = undefined;
+      memory.status = "handoff";
+      return say({ key: "handoff" });
+    }
+    if (heard.intent !== "not_ordered") memory.disputed = false;
+  }
+
   switch (heard.intent) {
     case "opt_out":
       return optOut(memory);
@@ -107,6 +126,16 @@ export function decide(previous: Memory, heard: Understanding, context: Decision
       return propose(memory, context, { type: "prepaid" }, { key: "confirmPrepaid" });
     case "cancel":
       return propose(memory, context, { type: "rto", reason: "Customer does not want the parcel" }, { key: "confirmRto" });
+    case "not_ordered": {
+      // Check once; if they insist, return it without arguing (the client's rule).
+      const insisting = memory.disputed;
+      memory.disputed = true;
+      const action: TmsAction = { type: "rto", reason: "Customer says they did not order it" };
+      return propose(memory, context, action, { key: insisting ? "confirmRto" : "checkOrdered" });
+    }
+    case "family_ordered":
+      memory.proposal = undefined;
+      return say({ key: "askWanted" });
     case "provide_address":
       return handleAddress(memory, heard.address ?? {}, context);
     case "reschedule":

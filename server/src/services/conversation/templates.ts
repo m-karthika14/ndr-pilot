@@ -19,7 +19,7 @@ export type Reply =
         | "confirmPrepaid" | "confirmRto" | "doneAddress" | "doneRto" | "optedOut" | "politeClose"
         | "noPromise" | "redirect" | "whatInstead" | "yesOrNo" | "askAddress" | "askCod" | "askSlot"
         | "askDate" | "tooLate" | "noSunday" | "badPincode" | "unservedPincode" | "askHouse"
-        | "askPincode" | "handoff" | "pending" | "failed" | "reminder" | "allSet" | "notAllowed" | "askStop";
+        | "askPincode" | "handoff" | "pending" | "failed" | "reminder" | "allSet" | "notAllowed" | "askStop" | "checkOrdered" | "askWanted";
     };
 
 type Row = Record<Language, string>;
@@ -96,6 +96,16 @@ const TEXT: Record<Exclude<Reply["key"], "open">, Row> = {
     "Kya aap chahte hain ki hum message karna band kar dein? (haan/nahi)",
     "क्या आप चाहते हैं कि हम संदेश भेजना बंद कर दें? (हाँ/नहीं)",
     "உங்களுக்குச் செய்தி அனுப்புவதை நிறுத்த வேண்டுமா? (ஆம்/இல்லை)"),
+  checkOrdered: row(
+    "Sorry about that. Sometimes someone at home places the order. If nobody did, shall I cancel it and return the parcel? (yes = return it, no = someone ordered it)",
+    "Maaf kijiye. Kabhi ghar mein koi aur order kar deta hai. Agar kisi ne nahi kiya, to cancel karke parcel wapas bhej doon? (haan = wapas bhejein, nahi = kisi ne order kiya hai)",
+    "क्षमा करें। कभी-कभी घर का कोई सदस्य ऑर्डर कर देता है। अगर किसी ने नहीं किया, तो क्या रद्द करके पार्सल वापस भेज दूँ? (हाँ = वापस भेजें, नहीं = किसी ने ऑर्डर किया है)",
+    "மன்னிக்கவும். சில நேரம் வீட்டில் வேறொருவர் ஆர்டர் செய்திருக்கலாம். யாரும் செய்யவில்லை என்றால், ரத்து செய்து பார்சலைத் திருப்பி அனுப்பலாமா? (ஆம் = திருப்பி அனுப்பு, இல்லை = ஒருவர் ஆர்டர் செய்தார்)"),
+  askWanted: row(
+    "Thanks for checking. Would you like to receive it? Tell me a day and time, or say cancel.",
+    "Check karne ke liye dhanyavaad. Kya aap parcel lena chahenge? Din aur time bataiye, ya cancel likhiye.",
+    "जाँचने के लिए धन्यवाद। क्या आप पार्सल लेना चाहेंगे? दिन और समय बताएँ, या रद्द लिखें।",
+    "சரிபார்த்ததற்கு நன்றி. பார்சலைப் பெற விரும்புகிறீர்களா? நாள், நேரம் தெரிவிக்கவும், அல்லது ரத்து என அனுப்பவும்."),
   yesOrNo: row(
     "Please reply yes or no.",
     "Please haan ya nahi mein jawab dijiye.",

@@ -14,6 +14,8 @@ const MEANING: Record<Intent, string> = {
   provide_address: "Sent an address",
   pay_online: "Wants to pay online",
   cancel: "Wants to cancel the order",
+  not_ordered: "Says they did not order this",
+  family_ordered: "Says someone at home ordered it",
   no_need: "Said there is no need",
   ask_discount: "Asked for a discount or refund",
   abusive: "Abusive message",
