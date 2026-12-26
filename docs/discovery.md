@@ -20,7 +20,9 @@ The courier marks a failed delivery; the desk calls from a spreadsheet and reach
 | Time to first contact | not known | within 30 min | NDR time to first message |
 | Customers reached | about 35% | to be set after week 1 | Customers who reply ÷ customers messaged |
 | Median time to resolve | not known | under 2 hours | First message to confirmed action |
-| Cost per rescued shipment | not known | ₹10 or less | (LLM + hosting + messaging) ÷ rescued shipments |
+| Cost per rescued shipment | about ₹4 (test chats) | ₹10 or less | (LLM + hosting + messaging) ÷ rescued shipments |
+
+**Cost per order (estimate).** Now about ₹0.53 (hosting only). On WhatsApp at 1,000 orders a month, ₹0.90 to ₹1.60 (hosting, LLM, messages), so at least 16% must be rescued to stay within ₹10 per rescue. A 2-minute phone call could take one order to about ₹12.
 
 **An honest limit.** The sandbox reports no delivery confirmation, so the console's "rescued" figure counts a re-attempt, address change or prepaid switch that is *verified in the TMS*. That is a leading indicator, not a delivered parcel. Before claiming an RTO reduction we need final delivery status from the live TMS.
 
