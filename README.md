@@ -504,25 +504,42 @@ Every source file starts with a comment saying what it does and what it connects
 
 ## Feature status
 
+Set out against the requirements in the challenge brief.
+
+### Mandatory
+
+| Requirement | What we built | Status |
+|---|---|---|
+| **M1 Discovery note** (max 2 pages) | [docs/discovery.md](docs/discovery.md): users, today's process, success metrics including RTO rate and re-attempt success, scope and non-scope, risks, week-1 plan | ✅ Done |
+| **M2 TMS integration** | Retries with backoff, 30-per-minute limiter, pagination, idempotent write-backs: read first, same `Idempotency-Key` on retries, verify after a lost response | ✅ Done |
+| **M3 Conversation agent** | An opening for each failure reason; English, Hinglish, Hindi and Tamil; new slot, corrected address with pincode check, landmark, switch to prepaid; confirms before acting; one reminder; polite close on refusal or abuse | ✅ Done |
+| **M4 Write-back and timeline** | Re-attempt scheduled, address updated, payment mode changed, return confirmed, opt-out recorded; a timeline of every event per shipment | ✅ Done |
+| **M5 Ops console** | Live list with filters, conversation view, human takeover; contacted, resolved, rescued % and time to resolve | ✅ Done |
+| **M6 Safety** | PII masked before the LLM and kept out of logs; replies are fixed templates, so no refund or discount can be promised; STOP opts the customer out | ✅ Done |
+
+### Good to have
+
+| Requirement | What we built | Status |
+|---|---|---|
+| **G1 Eval harness and cost** | Replays the 300 sample conversations: 300/300 with rules only (the rules were tuned on these samples). ₹ cost per rescued shipment on the dashboard | ✅ Done; prices are assumptions |
+| **G2 Config per brand** | Tone, allowed actions, languages, and voice on or off, edited in the console | ✅ Done |
+
+### Bonus
+
+| Requirement | What we built | Status |
+|---|---|---|
+| **Outbound voice call** for customers who do not reply | Offered after the reminder also goes unanswered; the agent speaks and listens in the customer's chat page | ⚠️ In-browser call, **not a phone call**; speech is not tested automatically |
+| **Pincode serviceability check** | The TMS pincode endpoint is asked before an address is written | ✅ Done |
+| **Replies in Tamil or Hindi script** | Replies in Tamil script and Devanagari | ✅ Done |
+
+### Beyond the brief
+
 | Feature | Status |
 |---|---|
-| TMS client: pagination, rate limit, retries, idempotent writes | Built, run against the sandbox |
-| Conversation agent in English, Hinglish, Hindi, Tamil | Built, run against the sandbox |
-| Evaluation hooks | Built |
-| Write-back and per-shipment timeline | Built |
+| Rescue Lab: dry-run a failed delivery against a simulated TMS | Built, tested |
+| Retry of unconfirmed TMS changes, 3 times at most | Built, tested with a fake TMS; not confirmed against the live sandbox |
 | Automatic outreach for new failed deliveries | Built, tested |
-| One reminder, hand-over, close after 24 hours | Built, tested |
-| Limited retry of unconfirmed changes | Built, tested with a fake TMS; not confirmed against the live sandbox |
-| STOP, PII masking | Built, tested |
-| Ops console: filters, takeover, metrics | Built |
-| Customer web chat with private links | Built, checked in a browser |
-| Per-brand tone, actions, languages | Built, tested |
-| Cost per rescued shipment | Built; prices are assumptions |
-| Eval harness | 300/300 rules only (tuned on these samples) |
-| Voice call for silent customers (bonus) | Built as an in-browser call, not a phone call; speech not tested automatically |
-| Pincode serviceability check (bonus) | Built, uses the TMS pincode endpoint |
-| Replies in Hindi and Tamil script (bonus) | Built |
-| Rescue Lab (extra) | Built, tested |
+| Close as "no response" after 24 hours of silence | Built, tested |
 | WhatsApp delivery | Not built; a web chat stands in |
 
 ## Limitations and trade-offs
