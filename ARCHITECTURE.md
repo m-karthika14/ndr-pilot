@@ -30,8 +30,8 @@ flowchart LR
   hooks[routes/evalRoutes] --> svc[ConversationService]
   timer[ReminderService] --> svc
   svc --> repo[(ConversationRepository)]
-  svc --> graph
-  subgraph graph [LangGraph, one run per message]
+  svc --> agent
+  subgraph agent [LangGraph, one run per message]
     u[understand] --> p[checkPincode] --> d[decide] --> a[act] --> r[respond]
     d --> r
   end
@@ -166,7 +166,7 @@ methods.
 | `repositories/InMemoryNdrRepository.ts` | Store without a database | `server.ts`, tests |
 | `repositories/MongoNdrRepository.ts` | MongoDB store | `server.ts` |
 | `models/NdrEventModel.ts` | Mongoose schema | Mongo repository |
-| `routes/ndrRoutes.ts` | `GET /api/ndr`, masked | `app.ts` |
+| `routes/ndrRoutes.ts` | `GET /api/ops/ndr`, masked | `opsRoutes` |
 
 ## Sandbox behaviour observed
 
@@ -174,6 +174,89 @@ methods.
 - It accepts a re-attempt on a shipment already marked `RTO_CONFIRMED`, so `TmsActionService` blocks that.
 - Prepaid sets `PREPAID_PENDING` and returns a `payment_link`.
 - A bad date returns `422 BAD_DATE`; an unserved pincode returns `422 NOT_SERVICEABLE`.
+
+## Data model
+
+```mermaid
+erDiagram
+  NDR_EVENT ||--o{ CONVERSATION : "awb"
+  BRAND_CONFIG ||--o{ CONVERSATION : "brand"
+  SUPPRESSION ||--o{ CONVERSATION : "tenant and phone hash"
+  CONVERSATION ||--o{ MESSAGE : contains
+  CONVERSATION ||--o{ TIMELINE_EVENT : contains
+  CONVERSATION ||--o| PENDING_WRITE : "may hold"
+  CONVERSATION {
+    string id PK
+    string source "auto, eval or demo"
+    string awb
+    string brand
+    string reasonCode
+    string city
+    string customerName
+    string phoneHash
+    string sealedTmsKey "AES-256-GCM"
+    string language "en, hinglish, hi, ta"
+    string status
+    boolean humanTakeover
+    string outcome "action verified in the TMS"
+    string chatTokenHash
+    date chatExpiresAt
+    date reminderSentAt
+    object voice "queuedAt, startedAt, endedAt"
+    date createdAt
+    date updatedAt
+    date resolvedAt
+  }
+  MESSAGE {
+    string from "agent, customer, operator"
+    string text
+    date at
+    string channel "voice, if spoken"
+    string english "console only"
+  }
+  TIMELINE_EVENT {
+    date at
+    string event
+    string detail
+  }
+  PENDING_WRITE {
+    object action
+    string actionId "same idempotency key"
+    int retries
+    date nextAt
+  }
+  NDR_EVENT {
+    string ndr_id PK
+    string awb
+    string brand
+    string reason_code
+    string courier_remark
+    int attempt_no
+    date attempted_at
+    string payment_mode
+    number cod_amount
+    object customer
+    object address
+    object items
+    string status
+  }
+  BRAND_CONFIG {
+    string brand PK
+    string tone
+    array allowedActions
+    array languages
+    boolean voiceEnabled
+  }
+  SUPPRESSION {
+    string key PK "hash of tenant key and phone hash"
+  }
+```
+
+Messages, timeline and pending write are embedded in the conversation document.
+`costRecords` (model, prompt tokens, completion tokens) stands alone. The LangGraph
+checkpoint collections hold the agent's memory per conversation: status, proposed
+action, date, slot, address parts and the unclear, stop and dispute flags. The TMS
+remains the source of truth for shipments.
 
 ## Trade-offs
 
@@ -194,7 +277,7 @@ takeover, a passed date or a changed brand rule cancels it.
 flowchart LR
   page[RescueLab page] --> api[POST /api/ops/lab/run] --> lab[RescueLab]
   lab -->|one per scenario| svc[ConversationService]
-  svc --> graph[same agent graph]
+  svc --> agent[same agent graph]
   svc --> sim[(SimulatedTms)]
   svc --> mem[(in-memory storage)]
   lab -.read only.-> events[(NDR events, brand rules)]

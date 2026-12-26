@@ -1,3 +1,8 @@
+/**
+ * @file Tests for the Rescue Lab: failure modes, dry-run isolation and results.
+ *
+ * Connected to: `services/lab/RescueLab` and `SimulatedTms`.
+ */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InMemoryBrandRepository } from "../../src/repositories/BrandRepository.js";
 import { InMemoryNdrRepository } from "../../src/repositories/InMemoryNdrRepository.js";
