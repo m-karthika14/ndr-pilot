@@ -27,6 +27,10 @@ export class InMemoryNdrRepository implements NdrRepository {
     return [...totals].map(([key, total]) => ({ key, total })).sort((a, b) => b.total - a.total);
   }
 
+  async findByAwb(awb: string): Promise<NdrEvent | undefined> {
+    return (await this.list(this.events.size)).find((event) => event.awb === awb);
+  }
+
   async list(limit: number): Promise<NdrEvent[]> {
     return [...this.events.values()]
       .sort((a, b) => b.attempted_at.localeCompare(a.attempted_at))

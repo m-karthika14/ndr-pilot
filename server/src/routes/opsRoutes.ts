@@ -18,6 +18,7 @@ import type { OperatorAuth } from "../services/ops/auth.js";
 import { computeCost, type CostSettings } from "../services/ops/cost.js";
 import { computeMetrics } from "../services/ops/metrics.js";
 import { toDetail, toSummary } from "../services/ops/views.js";
+import { labRoutes } from "./labRoutes.js";
 import { ndrRoutes } from "./ndrRoutes.js";
 
 export interface OpsDependencies {
@@ -59,6 +60,7 @@ export function opsRoutes({ auth, conversations, repository, events, chat, costs
 
   router.use(requireOperator(auth));
   router.use("/ndr", ndrRoutes(events));
+  router.use("/lab", labRoutes(events, brands));
 
   router.get("/conversations", async (req, res) => {
     const search = String(req.query.search ?? "").toLowerCase();

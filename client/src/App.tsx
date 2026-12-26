@@ -17,6 +17,7 @@ import Deliveries from "./pages/Deliveries";
 import Home from "./pages/Home";
 import ShipmentDetails from "./pages/ShipmentDetails";
 import Login from "./pages/Login";
+import RescueLab from "./pages/RescueLab";
 
 const Private = ({ children }: { children: ReactNode }) => (token.get() ? children : <Navigate to="/login" replace />);
 
@@ -32,6 +33,7 @@ export default function App() {
         <Route path="conversations/:id" element={<ConversationDetails />} />
         <Route path="attention" element={<Attention />} />
         <Route path="brands" element={<Brands />} />
+        <Route path="lab" element={<RescueLab />} />
         <Route path="deliveries" element={<Deliveries />} />
         <Route path="shipments/:awb" element={<ShipmentDetails />} />
       </Route>

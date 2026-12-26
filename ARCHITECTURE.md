@@ -180,3 +180,27 @@ methods.
 - The rate limiter lives in memory: fine for one server instance, not for several.
 - Without `MONGODB_URI` data is lost on restart.
 - The write service reads before writing: one extra request against the limit, in exchange for not double-booking.
+
+## Rescue Lab (simulation)
+
+```mermaid
+flowchart LR
+  page[RescueLab page] --> api[POST /api/ops/lab/run] --> lab[RescueLab]
+  lab -->|one per scenario| svc[ConversationService]
+  svc --> graph[same agent graph]
+  svc --> sim[(SimulatedTms)]
+  svc --> mem[(in-memory storage)]
+  lab -.read only.-> events[(NDR events, brand rules)]
+```
+
+| File | What it does |
+|---|---|
+| `server/src/services/lab/SimulatedTms.ts` | One shipment in memory; can lose a response, be down or reject |
+| `server/src/services/lab/RescueLab.ts` | Runs up to three scripts and records each graph node and write |
+| `server/src/routes/labRoutes.ts` | Lists real cases (no phone numbers) and runs them |
+| `client/src/pages/RescueLab.tsx` | Three futures side by side, replayed step by step |
+
+The live agent is unchanged: it already receives its TMS, storage, clock and brand
+rules from outside, so the lab passes in throwaway ones. The lab is given no TMS
+client, conversation store or API key. It is a dry run of our rules, not a
+prediction of what a customer will do.

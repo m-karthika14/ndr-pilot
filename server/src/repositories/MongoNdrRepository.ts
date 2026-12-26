@@ -31,6 +31,11 @@ export class MongoNdrRepository implements NdrRepository {
     return rows.map((row) => ({ key: row._id, total: row.total }));
   }
 
+  async findByAwb(awb: string): Promise<NdrEvent | undefined> {
+    const found = await NdrEventModel.findOne({ awb }, { _id: 0, __v: 0, createdAt: 0, updatedAt: 0 }).sort({ attempted_at: -1 }).lean<NdrEvent>().exec();
+    return found ?? undefined;
+  }
+
   async list(limit: number): Promise<NdrEvent[]> {
     return NdrEventModel.find({}, { _id: 0, __v: 0, createdAt: 0, updatedAt: 0 }).sort({ attempted_at: -1 }).limit(limit).lean<NdrEvent[]>().exec();
   }

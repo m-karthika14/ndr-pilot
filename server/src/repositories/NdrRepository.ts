@@ -15,4 +15,6 @@ export interface NdrRepository {
   countByReason(): Promise<{ key: string; total: number }[]>;
   /** Newest attempts first. */
   list(limit: number): Promise<NdrEvent[]>;
+  /** The latest event for one shipment. */
+  findByAwb(awb: string): Promise<NdrEvent | undefined>;
 }
