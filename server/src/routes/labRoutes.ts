@@ -3,6 +3,10 @@
  *
  * Connected to: mounted at `/api/ops/lab` by `opsRoutes`, behind the operator
  * login; uses `RescueLab` and read-only repository methods.
+ * 
+ * Rescue Lab API, where an operator can select a real failed delivery, 
+ * configure different customer-response scenarios, 
+ * and simulate how the AI recovery system would handle them.
  */
 import { Router } from "express";
 import { z } from "zod";

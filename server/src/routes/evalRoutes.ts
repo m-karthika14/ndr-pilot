@@ -3,6 +3,10 @@
  * must not change. Mounted only when `ENABLE_EVAL_HOOKS=true`.
  *
  * Connected to: mounted by `app.ts`; calls `ConversationService`.
+ * 
+1. Start a new conversation using an AWB number and TMS API key.
+2. Send messages to an existing conversation.
+3. Receive the conversation's responses.
  */
 import { Router } from "express";
 import { z } from "zod";
