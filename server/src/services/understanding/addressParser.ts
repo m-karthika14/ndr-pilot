@@ -6,7 +6,7 @@
  */
 import type { AddressParts } from "./types.js";
 
-const HOUSE = /(flat|house|plot|door|h\.?\s?no|building|makan|मकान|फ्लैट|घर नंबर|வீடு|\b[a-z]-\d+|\b\d+[a-z]?\s*[,\/-])/i;
+const HOUSE = /(flat|house|plot|door|h\.?\s?no|building|makan|ghar\s*(?:number|no\b)|मकान|फ्लैट|घर नंबर|வீடு|\b[a-z]-\d+|\b\d+[a-z]?\s*[,\/-])/i;
 const PIN_WORD = /(pin\s*code|pincode|\bpin\b|पिन\s*कोड|பின்\s*கோடு|பின்கோடு)\D{0,10}?(\d{4,7})/i;
 const LANDMARK_PATTERNS = [
   /\b(?:near|opposite|behind|beside|next to|landmark)\s*:?\s+([^,.।]+)/i,

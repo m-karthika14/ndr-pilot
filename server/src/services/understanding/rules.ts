@@ -50,8 +50,8 @@ export function isOptOut(text: string): boolean {
 
 function findSlot(text: string): Slot | undefined {
   if (has(text, /\b(morning|subah|subha)\b/i, ["सुबह", "காலை"])) return "morning";
-  if (has(text, /\b(afternoon|dopahar|dophar|noon)\b/i, ["दोपहर", "மதியம்", "பிற்பகல்"])) return "afternoon";
-  if (has(text, /\b(evening|shaam|sham)\b/i, ["शाम", "மாலை"])) return "evening";
+  if (has(text, /\b(afternoon|dopahar|dophar|noon|lunch)\b/i, ["दोपहर", "மதியம்", "பிற்பகல்"])) return "afternoon";
+  if (has(text, /\b(evening|eve|evng|shaam|sham)\b/i, ["शाम", "மாலை"])) return "evening";
   // Clock times: "after 6", "around 5", "11 am".
   const clock = text.match(/\b(?:after|around|at|by)\s+(\d{1,2})\b|\b(\d{1,2})\s*(?:am|pm|baje)\b/i);
   const hour = Number(clock?.[1] ?? clock?.[2]);

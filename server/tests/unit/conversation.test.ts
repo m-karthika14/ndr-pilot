@@ -45,6 +45,21 @@ describe("conversation agent", () => {
     expect(replies[1]![0]).toContain("3 days");
   });
 
+  it.each([
+    ["could you bring it tomorrow after lunch", "afternoon"],
+    ["tmrw eve", "evening"],
+  ])("reads the time of day in %s", async (text, slot) => {
+    const tms = new FakeTms(fakeNdr("CUSTOMER_NOT_REACHABLE"));
+    await chat(tms, [text, "yes"]);
+    expect(tms.writes[0]!.body).toMatchObject({ date: "2026-12-22", slot });
+  });
+
+  it("reads an address that starts with 'ghar number'", async () => {
+    const tms = new FakeTms(fakeNdr("ADDRESS_ISSUE"));
+    await chat(tms, ["ghar number 45 gandhi nagar, mandir ke paas, pin 411021", "haan"]);
+    expect(tms.writes[0]!.body).toMatchObject({ landmark: "mandir", pincode: "411021" });
+  });
+
   it("asks again for an unserviceable pincode", async () => {
     const tms = new FakeTms(fakeNdr("ADDRESS_ISSUE"));
     const { replies } = await chat(tms, ["House 5, MG Road, near Temple, pincode 999999", "411021", "yes"]);
